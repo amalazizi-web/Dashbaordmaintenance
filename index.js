@@ -17,7 +17,7 @@
 
         // Configuration de la synchronisation en ligne via JSONBin.io
         const JSONBIN_BIN_ID = '6b210b619ae09061bbb0c3ed';
-        const JSONBIN_API_KEY = '$2a$10$3bkll4H/F1gUXeYuMbdHK.bwdHbcSnyhk.3AxMOvzlvRELzxYonoG';
+        const JSONBIN_API_KEY = '$2a$10$KiXr4SuxZnOiyjv7soaoQ.XX71lqM0XqfhLpGQoLwtpMTp4zCwbWa';
         const JSONBIN_URL = `https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}`;
 
         // 3. Objet "state" : contient l'état actuel de l'application (filtres actifs + données)
