@@ -1,0 +1,549 @@
+
+        /* =====================================================================
+           1. VARIABLES DE COULEURS (CHARTE GRAPHIQUE SAFIA KSIBA)
+           Définir les couleurs ici permet de les réutiliser partout facilement.
+           ===================================================================== */
+        :root {
+            --navy-deep: #061E3A;        /* Bleu marine très foncé (menu gauche et titres) */
+            --petrol-blue: #0A2E5A;      /* Bleu pétrole (en-têtes de tableaux et cartes) */
+            --royal-mid: #12529C;        /* Bleu royal intermédiaire */
+            --industrial-blue: #1366D6;  /* Bleu principal des boutons actifs */
+            --industrial-hover: #0F53B2; /* Bleu plus foncé au survol de la souris */
+            --electric-blue: #1677FF;    /* Bleu vif pour les pannes machines et MTTR */
+            --vivid-purple: #6941C6;     /* Violet pour la disponibilité et micro-arrêts */
+            --emerald-green: #16A34A;    /* Vert pour le MTBF et l'import Excel */
+            --teal-planned: #10B981;     /* Vert émeraude pour les arrêts planifiés */
+            --amber-orange: #F59E0B;     /* Orange pour les arrêts hors tirage et alertes */
+            --light-blue: #DCE8F8;       /* Bleu très clair pour les fonds doux */
+            --bg-slate: #EEF3F9;         /* Couleur de fond générale de la page */
+            --card-border: #DCE5F0;      /* Couleur des bordures fines */
+            --white: #FFFFFF;            /* Blanc pur */
+            --slate-gray: #5B6B82;       /* Gris bleuté pour les sous-titres */
+            --sidebar-width: 280px;      /* Largeur fixe du menu de gauche */
+        }
+
+        /* Règle globale pour éviter que les bordures ne déforment la largeur des blocs */
+        * {
+            box-sizing: border-box;
+        }
+
+        /* Style général du corps de la page */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-slate);
+            color: var(--navy-deep);
+            margin: 0;
+            overflow-x: hidden;
+        }
+
+        /* =====================================================================
+           2. MENU LATÉRAL FIXE À GAUCHE (SIDEBAR)
+           ===================================================================== */
+        .sidebar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            width: var(--sidebar-width);
+            background: linear-gradient(180deg, #061E3A 0%, #041529 100%);
+            color: var(--white);
+            display: flex;
+            flex-direction: column;
+            z-index: 1040;
+            transition: transform 0.3s ease;
+            box-shadow: 4px 0 24px rgba(6, 30, 58, 0.22);
+        }
+
+        .sidebar-header {
+            padding: 1.5rem 1.35rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            display: flex;
+            align-items: center;
+            gap: 0.85rem;
+        }
+
+        /* Logo carré "SK" en haut à gauche */
+        .brand-badge {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, var(--electric-blue), var(--industrial-blue));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 1.2rem;
+            color: var(--white);
+            flex-shrink: 0;
+            box-shadow: 0 4px 14px rgba(22, 119, 255, 0.45);
+        }
+
+        .sidebar-nav {
+            padding: 1.25rem 0.9rem;
+            flex-grow: 1;
+            overflow-y: auto;
+        }
+
+        .nav-section-label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: #8BA3C7;
+            padding: 0 0.75rem 0.5rem;
+            font-weight: 700;
+        }
+
+        /* Boutons de navigation du menu gauche */
+        .sidebar-link {
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+            padding: 0.85rem 1rem;
+            margin-bottom: 0.4rem;
+            border-radius: 12px;
+            color: #DCE8F8;
+            text-decoration: none;
+            font-weight: 500;
+            font-size: 0.93rem;
+            transition: all 0.2s ease;
+            cursor: pointer;
+            border: none;
+            background: transparent;
+            width: 100%;
+            text-align: left;
+        }
+
+        .sidebar-link:hover {
+            background-color: rgba(255, 255, 255, 0.09);
+            color: var(--white);
+        }
+
+        /* Onglet actuellement sélectionné */
+        .sidebar-link.active {
+            background: linear-gradient(90deg, var(--industrial-blue) 0%, #1E78EA 100%);
+            color: var(--white);
+            font-weight: 600;
+            box-shadow: 0 4px 14px rgba(19, 102, 214, 0.45);
+        }
+
+        .sidebar-link i {
+            font-size: 1.15rem;
+        }
+
+        /* Bas du menu gauche (Boutons Saisie KPI & Import Excel) */
+        .sidebar-footer {
+            padding: 1.1rem;
+            background-color: rgba(0, 0, 0, 0.24);
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            display: flex;
+            flex-direction: column;
+            gap: 0.65rem;
+        }
+
+        .btn-kpi-action {
+            background-color: var(--industrial-blue);
+            color: var(--white);
+            border: none;
+            border-radius: 12px;
+            padding: 0.75rem 1rem;
+            font-weight: 600;
+            font-size: 0.88rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.55rem;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 12px rgba(19, 102, 214, 0.38);
+        }
+
+        .btn-kpi-action:hover {
+            background-color: var(--industrial-hover);
+            color: var(--white);
+            transform: translateY(-1px);
+        }
+
+        .btn-excel-action {
+            background-color: var(--emerald-green);
+            color: var(--white);
+            border: none;
+            border-radius: 12px;
+            padding: 0.75rem 1rem;
+            font-weight: 600;
+            font-size: 0.88rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.55rem;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 12px rgba(22, 163, 74, 0.3);
+        }
+
+        .btn-excel-action:hover {
+            background-color: #138A3E;
+            color: var(--white);
+            transform: translateY(-1px);
+        }
+
+        .btn-template-link {
+            color: #B6CAE8;
+            font-size: 0.78rem;
+            text-align: center;
+            text-decoration: none;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+
+        .btn-template-link:hover {
+            color: var(--white);
+            text-decoration: underline;
+        }
+
+        /* =====================================================================
+           3. ZONE PRINCIPALE À DROITE & BANNIÈRE D'EN-TÊTE (HERO)
+           ===================================================================== */
+        .main-wrapper {
+            margin-left: var(--sidebar-width); /* Laisse la place au menu gauche */
+            min-height: 100vh;
+            padding: 1.5rem 1.75rem 3rem;
+            transition: margin-left 0.3s ease;
+        }
+
+        .hero-banner {
+            background: linear-gradient(125deg, #072242 0%, #0E417B 65%, #1558A8 100%);
+            color: var(--white);
+            border-radius: 16px;
+            padding: 1.65rem 2rem;
+            margin-bottom: 1.25rem;
+            box-shadow: 0 8px 24px rgba(7, 34, 66, 0.18);
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Effet lumineux décoratif dans le coin droit de la bannière */
+        .hero-banner::after {
+            content: "";
+            position: absolute;
+            right: -35px;
+            top: -35px;
+            width: 230px;
+            height: 230px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(30, 136, 229, 0.28) 0%, rgba(255, 255, 255, 0) 70%);
+            pointer-events: none;
+        }
+
+        .hero-title {
+            font-size: 1.6rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            margin-bottom: 0.3rem;
+        }
+
+        .hero-subtitle {
+            color: #D2E4FA;
+            font-size: 0.92rem;
+            margin-bottom: 0;
+        }
+
+        .hero-status-pill {
+            background-color: rgba(255, 255, 255, 0.14);
+            border: 1px solid rgba(255, 255, 255, 0.24);
+            border-radius: 999px;
+            padding: 0.45rem 1rem;
+            font-size: 0.82rem;
+            color: var(--white);
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            backdrop-filter: blur(4px);
+        }
+
+        /* =====================================================================
+           4. BARRE DE FILTRES (LIGNE, MOIS, CALENDRIER, UNITÉ DE TEMPS)
+           ===================================================================== */
+        .filter-bar {
+            background-color: var(--white);
+            border-radius: 16px;
+            padding: 1rem 1.35rem;
+            margin-bottom: 1.5rem;
+            box-shadow: 0 4px 16px rgba(6, 30, 58, 0.05);
+            border: 1px solid var(--card-border);
+        }
+
+        .filter-label {
+            font-size: 0.74rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--slate-gray);
+            margin-bottom: 0.3rem;
+            display: block;
+        }
+
+        .form-select, .form-control {
+            border-radius: 10px;
+            border: 1px solid #CBD7E6;
+            font-size: 0.88rem;
+            color: var(--navy-deep);
+            font-weight: 500;
+            background-color: #FAFBFD;
+        }
+
+        .form-select:focus, .form-control:focus {
+            border-color: var(--industrial-blue);
+            background-color: var(--white);
+            box-shadow: 0 0 0 3px rgba(19, 102, 214, 0.16);
+        }
+
+        .btn-outline-primary {
+            color: var(--industrial-blue);
+            border-color: var(--industrial-blue);
+        }
+
+        .btn-check:checked + .btn-outline-primary, .btn-outline-primary:hover {
+            background-color: var(--industrial-blue);
+            border-color: var(--industrial-blue);
+            color: var(--white);
+        }
+
+        /* =====================================================================
+           5. CARTES KPI & CONTENEURS DE GRAPHIQUES
+           ===================================================================== */
+        .dashboard-card {
+            background-color: var(--white);
+            border-radius: 16px;
+            padding: 1.35rem;
+            box-shadow: 0 4px 18px rgba(6, 30, 58, 0.05);
+            border: 1px solid var(--card-border);
+            height: 100%;
+        }
+
+        /* Bandeau bleu royal en haut des cartes de graphiques */
+        .card-royal-banner {
+            background: linear-gradient(90deg, #0A2E5A 0%, #12529C 100%);
+            color: var(--white);
+            margin: -1.35rem -1.35rem 1.15rem -1.35rem;
+            padding: 0.9rem 1.35rem;
+            border-radius: 15px 15px 0 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+
+        .card-royal-banner .section-heading {
+            color: var(--white);
+            margin-bottom: 0;
+            font-size: 0.98rem;
+        }
+
+        .card-royal-banner .section-sub {
+            color: #CFE2FA;
+            margin-bottom: 0;
+            font-size: 0.78rem;
+        }
+
+        /* Cartes individuelles des 5 indicateurs KPI */
+        .kpi-card {
+            background: linear-gradient(180deg, #FFFFFF 0%, #F9FBFF 100%);
+            border-radius: 16px;
+            padding: 1.25rem 1.35rem;
+            box-shadow: 0 4px 16px rgba(6, 30, 58, 0.05);
+            border: 1px solid var(--card-border);
+            border-top: 4px solid var(--electric-blue);
+            height: 100%;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .kpi-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(6, 30, 58, 0.09);
+        }
+
+        .kpi-card.kpi-positive { border-top-color: var(--emerald-green); }
+        .kpi-card.kpi-purple { border-top-color: var(--vivid-purple); }
+        .kpi-card.kpi-warning { border-top-color: var(--amber-orange); }
+        .kpi-card.kpi-slate { border-top-color: var(--electric-blue); }
+
+        /* Classe appliquée automatiquement si la maintenance corrective dépasse 25% */
+        .kpi-card.kpi-alert-red {
+            background: linear-gradient(180deg, #FFF5F5 0%, #FFE4E6 100%) !important;
+            border-color: #FCA5A5 !important;
+            border-top: 4px solid #DC2626 !important;
+        }
+
+        .kpi-title {
+            font-size: 0.78rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--slate-gray);
+        }
+
+        .kpi-value {
+            font-size: 1.85rem;
+            font-weight: 800;
+            color: var(--navy-deep);
+            line-height: 1.15;
+            margin: 0.45rem 0;
+        }
+
+        .kpi-formula {
+            font-size: 0.75rem;
+            color: var(--slate-gray);
+            background-color: var(--bg-slate);
+            padding: 0.25rem 0.55rem;
+            border-radius: 8px;
+            display: inline-block;
+            margin-bottom: 0.55rem;
+        }
+
+        .kpi-sub-split {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8rem;
+            padding-top: 0.55rem;
+            border-top: 1px dashed #DCE5F0;
+            color: var(--navy-deep);
+        }
+
+        .section-heading {
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: var(--navy-deep);
+            margin-bottom: 0.2rem;
+        }
+
+        .section-sub {
+            font-size: 0.82rem;
+            color: var(--slate-gray);
+            margin-bottom: 1rem;
+        }
+
+        /* Badges colorés selon le type d'arrêt et la ligne */
+        .badge-interne { background-color: rgba(22, 119, 255, 0.14); color: var(--electric-blue); font-weight: 600; }
+        .badge-externe { background-color: rgba(245, 158, 11, 0.16); color: #B45309; font-weight: 600; }
+        .badge-micro   { background-color: rgba(105, 65, 198, 0.14); color: var(--vivid-purple); font-weight: 600; }
+        .badge-panne   { background-color: rgba(220, 38, 38, 0.14); color: #B91C1C; font-weight: 600; }
+        .badge-planifie{ background-color: rgba(16, 185, 129, 0.15); color: #047857; font-weight: 600; }
+        .badge-sidel   { background-color: #DCE8F8; color: #0B3566; font-weight: 700; }
+        .badge-khs     { background-color: #DCFCE7; color: #15803D; font-weight: 700; }
+
+        /* =====================================================================
+           6. TABLEAUX DE DONNÉES
+           ===================================================================== */
+        .table-custom {
+            margin-bottom: 0;
+            font-size: 0.86rem;
+        }
+
+        .table-custom thead th {
+            background: linear-gradient(90deg, #0A2E5A 0%, #12529C 100%);
+            color: var(--white);
+            font-weight: 600;
+            border: none;
+            padding: 0.85rem 0.9rem;
+            white-space: nowrap;
+        }
+
+        .table-custom thead th:first-child { border-top-left-radius: 12px; }
+        .table-custom thead th:last-child  { border-top-right-radius: 12px; }
+
+        .table-custom tbody td {
+            padding: 0.8rem 0.9rem;
+            vertical-align: middle;
+            border-bottom: 1px solid #E6EEF8;
+            color: var(--navy-deep);
+        }
+
+        .table-custom tbody tr:hover {
+            background-color: rgba(220, 232, 248, 0.45);
+        }
+
+        /* Hauteurs des conteneurs de graphiques */
+        .chart-container    { position: relative; height: 330px; width: 100%; }
+        .chart-container-lg { position: relative; height: 380px; width: 100%; }
+
+        /* =====================================================================
+           7. FENÊTRE MODALE DE SAISIE DES KPIS
+           ===================================================================== */
+        .modal-content {
+            border-radius: 16px;
+            border: none;
+            overflow: hidden;
+        }
+
+        .modal-header-navy {
+            background: linear-gradient(90deg, #061E3A 0%, #0E417B 100%);
+            color: var(--white);
+            padding: 1.2rem 1.5rem;
+        }
+
+        .line-box-sidel {
+            background-color: var(--bg-slate);
+            border: 1px solid var(--light-blue);
+            border-top: 4px solid var(--electric-blue);
+            border-radius: 14px;
+            padding: 1.15rem;
+        }
+
+        .line-box-khs {
+            background-color: var(--bg-slate);
+            border: 1px solid #BBF7D0;
+            border-top: 4px solid var(--emerald-green);
+            border-radius: 14px;
+            padding: 1.15rem;
+        }
+
+        .calc-preview-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.5rem;
+            margin-top: 0.85rem;
+            background-color: var(--white);
+            padding: 0.75rem;
+            border-radius: 10px;
+            border: 1px solid var(--card-border);
+        }
+
+        .calc-preview-item span {
+            display: block;
+            font-size: 0.72rem;
+            color: var(--slate-gray);
+        }
+
+        .calc-preview-item strong {
+            font-size: 0.95rem;
+            color: var(--navy-deep);
+        }
+
+        /* Adaptation pour écrans mobiles (< 992px) */
+        .mobile-topbar {
+            display: none;
+            background-color: var(--navy-deep);
+            color: var(--white);
+            padding: 0.85rem 1rem;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 1030;
+        }
+
+        .sidebar-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(6, 30, 58, 0.55);
+            z-index: 1035;
+        }
+
+        @media (max-width: 991.98px) {
+            .sidebar { transform: translateX(-100%); }
+            .sidebar.open { transform: translateX(0); }
+            .sidebar-overlay.show { display: block; }
+            .main-wrapper { margin-left: 0; padding: 1rem; }
+            .mobile-topbar { display: flex; }
+        }
+   

@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <!-- Encodage des caractères (permet d'afficher correctement les accents français) -->
+    <meta charset="UTF-8">
+    <!-- Adaptation automatique de l'affichage sur ordinateur, tablette et téléphone -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Titre affiché dans l'onglet du navigateur -->
+    <title>SAFIA KSIBA — Dashboard Maintenance & KPIs Industriels</title>
+
+    <!-- Importation de la police moderne "Inter" depuis Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Importation de Bootstrap 5 (mise en page, grille, boutons, modales) et des icônes -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+
+    <!-- Importation des bibliothèques JavaScript externes :
+         1. Chart.js : pour dessiner les graphiques (barres, courbes, camemberts, Pareto)
+         2. ChartDataLabels : pour afficher les chiffres directement au-dessus des barres
+         3. XLSX (SheetJS) : pour lire et générer de vrais fichiers Excel (.xlsx) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="index.js"></script>
+    <link rel="stylesheet" href="index.css">
+    
+</head>
+<body>
+
+    <!-- Barre supérieure affichée uniquement sur téléphone/tablette -->
+    <div class="mobile-topbar">
+        <div class="d-flex align-items-center gap-2">
+            <div class="brand-badge" style="width: 36px; height: 36px; font-size: 1rem;">SK</div>
+            <div>
+                <div class="fw-bold" style="font-size: 0.95rem;">SAFIA KSIBA</div>
+                <div style="font-size: 0.72rem; color: #BCCCDC;">Maintenance Industrielle</div>
+            </div>
+        </div>
+        <button class="btn btn-outline-light btn-sm rounded-3" id="mobileMenuBtn">
+            <i class="bi bi-list fs-4"></i>
+        </button>
+    </div>
+
+    <!-- Fond sombre derrière le menu mobile -->
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+    <!-- =====================================================================
+         MENU LATÉRAL GAUCHE (NAVIGATION ENTRE LES 4 ONGLETS)
+         ===================================================================== -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <div class="brand-badge">SK</div>
+            <div>
+                <div class="fw-bold fs-6 tracking-tight">SAFIA KSIBA</div>
+                <div style="font-size: 0.76rem; color: #9FB3C8;">Maintenance & Fiabilité</div>
+            </div>
+        </div>
+
+        <nav class="sidebar-nav">
+            <div class="nav-section-label">Navigation & Analyses</div>
+
+            <!-- Chaque bouton possède un attribut data-view qui indique quelle page afficher -->
+            <button class="sidebar-link active" data-view="synthese">
+                <i class="bi bi-grid-1x2-fill"></i>
+                <span>Synthèse & KPI</span>
+            </button>
+
+            <button class="sidebar-link" data-view="internes">
+                <i class="bi bi-bar-chart-line-fill"></i>
+                <span>Arrêts Internes (Pareto)</span>
+            </button>
+
+            <button class="sidebar-link" data-view="hors-tirage">
+                <i class="bi bi-graph-up-arrow"></i>
+                <span>Arrêts Hors Tirage</span>
+            </button>
+
+            <button class="sidebar-link" data-view="planifies">
+                <i class="bi bi-calendar2-check-fill"></i>
+                <span>Arrêts Planifiés</span>
+            </button>
+
+            <!-- Encadré affichant le statut de la source de données active -->
+            <div class="mt-4 px-3 py-3 rounded-4" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);">
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <i class="bi bi-database-check" style="color: var(--emerald-green);"></i>
+                    <span class="fw-semibold" style="font-size: 0.8rem;">Source Active</span>
+                </div>
+                <div id="sidebarDataSourceInfo" style="font-size: 0.75rem; color: #B6CAE8;">
+                    Aucune donnée chargée (0 enregistrement)
+                </div>
+            </div>
+        </nav>
+
+        <!-- Boutons d'action en bas du menu gauche -->
+        <div class="sidebar-footer">
+            <!-- Ouvre la fenêtre modale de calcul et saisie des KPIs -->
+            <button type="button" class="btn-kpi-action" data-bs-toggle="modal" data-bs-target="#kpiModal" id="openKpiModalBtn">
+                <i class="bi bi-calculator-fill"></i>
+                <span>Calculer les KPIs et saisir</span>
+            </button>
+
+            <!-- Champ fichier caché déclenché par le bouton vert ci-dessous -->
+            <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" class="d-none">
+            <button type="button" class="btn-excel-action" id="triggerExcelBtn">
+                <i class="bi bi-file-earmark-excel-fill"></i>
+                <span>Injecter fichier Excel</span>
+            </button>
+
+            <!-- Liens pour télécharger un exemple Excel ou réinitialiser la sauvegarde -->
+            <div class="d-flex justify-content-between px-1 pt-1">
+                <a class="btn-template-link" id="downloadTemplateBtn">
+                    <i class="bi bi-download me-1"></i>Modèle Excel
+                </a>
+                <a class="btn-template-link" id="clearAllDataBtn" style="color: #FCA5A5;">
+                    <i class="bi bi-trash3 me-1"></i>Vider données
+                </a>
+            </div>
+        </div>
+    </aside>
+
+    <!-- =====================================================================
+         ZONE PRINCIPALE DE CONTENU
+         ===================================================================== -->
+    <main class="main-wrapper">
+
+        <!-- Bannière d'en-tête bleu marine -->
+        <section class="hero-banner">
+            <div class="row align-items-center g-3">
+                <div class="col-lg-8">
+                    <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill mb-2" style="background: rgba(255,255,255,0.12); font-size: 0.76rem; font-weight: 600;">
+                        <i class="bi bi-building-gear"></i>
+                        <span>USINE D'EMBOUTEILLAGE SAFIA — SITE KSIBA</span>
+                    </div>
+                    <h1 class="hero-title">Suivi des KPIs maintenance pour le site Ksiba</h1>
+                    <p class="hero-subtitle">Pilotage de la disponibilité opérationnelle, analyse Pareto des pannes machines et suivi des arrêts planifiés.</p>
+                </div>
+                <div class="col-lg-4 text-lg-end">
+                    <div class="hero-status-pill mb-2">
+                        <span class="rounded-circle d-inline-block" style="width: 9px; height: 9px; background-color: var(--emerald-green);"></span>
+                        <span id="activePeriodBadge">Période : Décembre 2026</span>
+                    </div>
+                    <div style="font-size: 0.78rem; color: #D2E4FA;">
+                        <span id="recordCountBadge">0 enregistrements analysés</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Barre de filtres commune à toutes les vues -->
+        <section class="filter-bar">
+            <div class="row g-3 align-items-end">
+                <!-- Filtre 1 : Choix de la ligne de production -->
+                <div class="col-md-6 col-lg-3">
+                    <label for="filterLine" class="filter-label"><i class="bi bi-diagram-3 me-1"></i>Ligne de production</label>
+                    <select id="filterLine" class="form-select">
+                        <option value="ALL">Toutes les lignes</option>
+                        <option value="Sidel">Ligne Sidel</option>
+                        <option value="KHS">Ligne KHS</option>
+                    </select>
+                </div>
+
+                <!-- Filtre 2 : Choix du mois -->
+                <div class="col-md-6 col-lg-2">
+                    <label for="filterMonth" class="filter-label"><i class="bi bi-calendar-month me-1"></i>Mois</label>
+                    <select id="filterMonth" class="form-select">
+                        <option value="ALL">Tous les mois</option>
+                        <option value="2026-01">Janvier 2026</option>
+                        <option value="2026-02">Février 2026</option>
+                        <option value="2026-03">Mars 2026</option>
+                        <option value="2026-04">Avril 2026</option>
+                        <option value="2026-05">Mai 2026</option>
+                        <option value="2026-06">Juin 2026</option>
+                        <option value="2026-07">Juillet 2026</option>
+                        <option value="2026-08">Août 2026</option>
+                        <option value="2026-09">Septembre 2026</option>
+                        <option value="2026-10">Octobre 2026</option>
+                        <option value="2026-11">Novembre 2026</option>
+                        <option value="2026-12" selected>Décembre 2026</option>
+                    </select>
+                </div>
+
+                <!-- Filtre 3 : Date de début -->
+                <div class="col-md-4 col-lg-2">
+                    <label for="filterDateFrom" class="filter-label"><i class="bi bi-calendar-range me-1"></i>Calendrier : Du</label>
+                    <input type="date" id="filterDateFrom" class="form-control">
+                </div>
+
+                <!-- Filtre 4 : Date de fin -->
+                <div class="col-md-4 col-lg-2">
+                    <label for="filterDateTo" class="filter-label">Au</label>
+                    <input type="date" id="filterDateTo" class="form-control">
+                </div>
+
+                <!-- Filtre 5 : Bascule Minutes / Heures + bouton reset -->
+                <div class="col-md-4 col-lg-3">
+                    <label class="filter-label"><i class="bi bi-clock me-1"></i>Unité de temps & Actions</label>
+                    <div class="d-flex gap-2">
+                        <div class="btn-group w-100" role="group" aria-label="Unité de temps">
+                            <input type="radio" class="btn-check" name="timeUnit" id="unitMin" value="min" checked>
+                            <label class="btn btn-outline-primary btn-sm fw-semibold" for="unitMin" style="border-radius: 10px 0 0 10px;">Minutes (min)</label>
+
+                            <input type="radio" class="btn-check" name="timeUnit" id="unitHour" value="hour">
+                            <label class="btn btn-outline-primary btn-sm fw-semibold" for="unitHour" style="border-radius: 0 10px 10px 0;">Heures (h)</label>
+                        </div>
+                        <button type="button" id="resetFiltersBtn" class="btn btn-light border btn-sm px-2" title="Réinitialiser les dates" style="border-radius: 10px;">
+                            <i class="bi bi-arrow-clockwise"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =================================================================
+             VUE 1 : SYNTHÈSE & KPI
+             ================================================================= -->
+        <div id="view-synthese" class="dashboard-view">
+            <!-- Rangée des 5 cartes KPI -->
+            <div class="row g-3 mb-4" id="kpiCardsRow">
+                <!-- KPI 1 : MTTR -->
+                <div class="col-sm-6 col-xl">
+                    <div class="kpi-card" id="cardMttr">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <span class="kpi-title">MTTR</span>
+                            <span class="badge rounded-pill" style="background: rgba(22,119,255,0.14); color: var(--electric-blue);">Réparation</span>
+                        </div>
+                        <div class="kpi-value" id="kpiMttrVal">0</div>
+                        <div class="kpi-formula">T. réparation / Nb pannes</div>
+                        <div class="kpi-sub-split">
+                            <span><strong>L1 :</strong> <span id="kpiMttrL1">0</span></span>
+                            <span><strong>L2 :</strong> <span id="kpiMttrL2">0</span></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KPI 2 : MTBF -->
+                <div class="col-sm-6 col-xl">
+                    <div class="kpi-card kpi-positive" id="cardMtbf">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <span class="kpi-title">MTBF</span>
+                            <span class="badge rounded-pill" style="background: rgba(22,163,74,0.14); color: var(--emerald-green);">Fiabilité</span>
+                        </div>
+                        <div class="kpi-value" id="kpiMtbfVal">0</div>
+                        <div class="kpi-formula">T. fonct. / Nb pannes</div>
+                        <div class="kpi-sub-split">
+                            <span><strong>L1 :</strong> <span id="kpiMtbfL1">0</span></span>
+                            <span><strong>L2 :</strong> <span id="kpiMtbfL2">0</span></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KPI 3 : Taux de panne -->
+                <div class="col-sm-6 col-xl">
+                    <div class="kpi-card kpi-slate" id="cardFailureRate">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <span class="kpi-title">Taux de panne</span>
+                            <span class="badge rounded-pill" style="background: rgba(22,119,255,0.14); color: var(--electric-blue);">Fréquence</span>
+                        </div>
+                        <div class="kpi-value" id="kpiFailureRateVal">0</div>
+                        <div class="kpi-formula">Nb pannes / T. fonct.</div>
+                        <div class="kpi-sub-split">
+                            <span><strong>L1 :</strong> <span id="kpiFailureRateL1">0</span></span>
+                            <span><strong>L2 :</strong> <span id="kpiFailureRateL2">0</span></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KPI 4 : Disponibilité machine -->
+                <div class="col-sm-6 col-xl">
+                    <div class="kpi-card kpi-purple" id="cardAvailability">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <span class="kpi-title">Disponibilité</span>
+                            <span class="badge rounded-pill" id="availNormBadge" style="background: rgba(105,65,198,0.14); color: var(--vivid-purple);">Norme &gt; 80%</span>
+                        </div>
+                        <div class="kpi-value" id="kpiAvailVal" style="color: var(--vivid-purple);">0%</div>
+                        <div class="kpi-formula" id="availNormNote">MTBF / (MTTR + MTBF) · Norme &gt; 80%</div>
+                        <div class="kpi-sub-split">
+                            <span><strong>L1 :</strong> <span id="kpiAvailL1">0%</span></span>
+                            <span><strong>L2 :</strong> <span id="kpiAvailL2">0%</span></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KPI 5 : Taux de maintenance corrective -->
+                <div class="col-sm-12 col-xl">
+                    <div class="kpi-card kpi-warning" id="cardCorrective">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <span class="kpi-title">Maint. Corrective</span>
+                            <span class="badge rounded-pill" id="corrNormBadge" style="background: rgba(245,158,11,0.16); color: #B45309;">Norme &lt; 25%</span>
+                        </div>
+                        <div class="kpi-value" id="kpiCorrVal">0%</div>
+                        <div class="kpi-formula" id="corrNormNote">T. corr. / (T. corr. + T. prév.) · Norme &lt; 25%</div>
+                        <div class="kpi-sub-split">
+                            <span><strong>L1 :</strong> <span id="kpiCorrL1">0%</span></span>
+                            <span><strong>L2 :</strong> <span id="kpiCorrL2">0%</span></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Graphiques de synthèse -->
+            <div class="row g-3 mb-4">
+                <div class="col-lg-7">
+                    <div class="dashboard-card">
+                        <div class="card-royal-banner">
+                            <div>
+                                <h2 class="section-heading">Vision Globale des Arrêts par Typologie</h2>
+                                <p class="section-sub">Pannes machines, autres arrêts internes, micro-arrêts, hors tirage et arrêts planifiés</p>
+                            </div>
+                            <span class="badge rounded-pill px-3 py-2" style="background: rgba(255,255,255,0.18); color: var(--white);" id="syntheseUnitBadge">Unité : Minutes</span>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="syntheseBarChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg-5">
+                    <div class="dashboard-card">
+                        <div class="card-royal-banner">
+                            <div>
+                                <h2 class="section-heading">Répartition Globale du Temps d'Arrêt</h2>
+                                <p class="section-sub">Part relative de chaque catégorie d'arrêt</p>
+                            </div>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="syntheseDoughnutChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tableau récapitulatif par typologie -->
+            <div class="dashboard-card">
+                <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                    <div>
+                        <h2 class="section-heading">Tableau Synthétique par Typologie d'Arrêt (dont Arrêts Planifiés)</h2>
+                        <p class="section-sub mb-0">Consolidation des durées et occurrences pour la période sélectionnée</p>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-custom">
+                        <thead>
+                            <tr>
+                                <th>Typologie d'arrêt</th>
+                                <th class="text-center">Nb Arrêts</th>
+                                <th class="text-end">Durée Totale (<span class="unit-label">min</span>)</th>
+                                <th class="text-end">Part (%)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="syntheseSummaryTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- =================================================================
+             VUE 2 : ARRÊTS INTERNES (PARETO PANNES MACHINES UNIQUEMENT)
+             ================================================================= -->
+        <div id="view-internes" class="dashboard-view d-none">
+            <div class="dashboard-card mb-4" style="border-left: 5px solid var(--industrial-blue);">
+                <div class="row align-items-center g-3">
+                    <div class="col-lg-5">
+                        <div class="d-flex align-items-center gap-2 mb-1">
+                            <span class="badge px-3 py-2 rounded-pill" style="background: var(--industrial-blue); color: white;" id="paretoScopeBadge">PANNES MACHINES</span>
+                            <span class="text-muted small fw-semibold">Arrêts Internes</span>
+                        </div>
+                        <h2 class="section-heading mb-1" id="paretoLineTitle">Diagramme de Pareto des Pannes Machines</h2>
+                        <p class="section-sub mb-0">Regroupe les mêmes machines (majuscules/minuscules unifiées) et exclut les micro-arrêts.</p>
+                    </div>
+                    <div class="col-lg-7">
+                        <div class="row g-2 text-center">
+                            <div class="col-6 col-md-4">
+                                <div class="p-2 rounded-3" style="background: var(--bg-slate);">
+                                    <div class="small text-muted fw-semibold">Machines en Panne</div>
+                                    <div class="fw-bold fs-6" id="paretoMachineCount">0</div>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-4">
+                                <div class="p-2 rounded-3" style="background: var(--bg-slate);">
+                                    <div class="small text-muted fw-semibold">Nb Pannes Machines</div>
+                                    <div class="fw-bold fs-6" id="paretoEventCount">0</div>
+                                </div>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <div class="p-2 rounded-3" style="background: var(--light-blue);">
+                                    <div class="small fw-semibold" style="color: var(--navy-deep);">Total Temps de Panne</div>
+                                    <div class="fw-bold fs-6" style="color: var(--electric-blue);" id="paretoTotalDuration">0 min</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Graphique Pareto -->
+            <div class="dashboard-card mb-4">
+                <div class="card-royal-banner">
+                    <div>
+                        <h2 class="section-heading">Pareto des Pannes Machines (Arrêts Internes)</h2>
+                        <p class="section-sub">
+                            <i class="bi bi-info-circle-fill me-1"></i>
+                            Passez la souris sur chaque barre machine pour afficher le détail des pannes (hors micro-arrêts).
+                        </p>
+                    </div>
+                </div>
+                <div class="chart-container-lg">
+                    <canvas id="paretoChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Tableau détaillé des pannes machines -->
+            <div class="dashboard-card">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                    <div>
+                        <h2 class="section-heading">Détail des Pannes Machines (Arrêts Internes)</h2>
+                        <p class="section-sub mb-0">Liste filtrée uniquement sur les pannes machines (micro-arrêts et autres arrêts exclus)</p>
+                    </div>
+                    <div style="min-width: 240px;">
+                        <input type="text" id="searchInternesInput" class="form-control form-control-sm" placeholder="Filtrer par machine, ligne ou cause...">
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-custom">
+                        <thead>
+                            <tr>
+                                <th>DATE</th>
+                                <th>LIGNE</th>
+                                <th>MACHINE</th>
+                                <th>TYPE_ARRET</th>
+                                <th>CAUSE_ARRET</th>
+                                <th class="text-end">DUREE_MIN (<span class="unit-label">min</span>)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="internesTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- =================================================================
+             VUE 3 : ARRÊTS HORS TIRAGE
+             ================================================================= -->
+        <div id="view-hors-tirage" class="dashboard-view d-none">
+            <div class="row g-3 mb-4">
+                <div class="col-md-4">
+                    <div class="kpi-card kpi-warning">
+                        <span class="kpi-title">Cumul Arrêts Hors Tirage</span>
+                        <div class="kpi-value" id="htTotalDuration">0 min</div>
+                        <div class="small text-muted">Durée totale des arrêts hors tirage</div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="kpi-card">
+                        <span class="kpi-title">Nombre d'Événements</span>
+                        <div class="kpi-value" id="htEventCount">0</div>
+                        <div class="small text-muted">Occurrences sur la période</div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="kpi-card kpi-slate">
+                        <span class="kpi-title">Cause Principale</span>
+                        <div class="kpi-value fs-4" id="htTopCause">Aucune</div>
+                        <div class="small text-muted" id="htTopCauseSub">0 min</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row g-3 mb-4">
+                <div class="col-lg-8">
+                    <div class="dashboard-card">
+                        <div class="card-royal-banner">
+                            <div>
+                                <h2 class="section-heading">Évolution des Arrêts Hors Tirage</h2>
+                                <p class="section-sub">Suivi chronologique par date</p>
+                            </div>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="horsTirageTrendChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-4">
+                    <div class="dashboard-card">
+                        <div class="card-royal-banner">
+                            <div>
+                                <h2 class="section-heading">Répartition par Cause</h2>
+                                <p class="section-sub">Origine des arrêts hors tirage</p>
+                            </div>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="horsTirageCauseChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="dashboard-card">
+                <h2 class="section-heading mb-3">Détail des Arrêts Hors Tirage</h2>
+                <div class="table-responsive">
+                    <table class="table table-custom">
+                        <thead>
+                            <tr>
+                                <th>DATE</th>
+                                <th>LIGNE</th>
+                                <th>MACHINE</th>
+                                <th>TYPE_ARRET</th>
+                                <th>CAUSE_ARRET</th>
+                                <th class="text-end">DUREE_MIN (<span class="unit-label">min</span>)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="horsTirageTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- =================================================================
+             VUE 4 : ARRÊTS PLANIFIÉS
+             ================================================================= -->
+        <div id="view-planifies" class="dashboard-view d-none">
+            <div class="row g-3 mb-4">
+                <div class="col-md-4">
+                    <div class="kpi-card kpi-positive">
+                        <span class="kpi-title">Volume Arrêts Planifiés</span>
+                        <div class="kpi-value" id="planTotalDuration" style="color: var(--teal-planned);">0 min</div>
+                        <div class="small text-muted">Durée totale des arrêts planifiés</div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="kpi-card">
+                        <span class="kpi-title">Interventions Planifiées</span>
+                        <div class="kpi-value" id="planEventCount">0</div>
+                        <div class="small text-muted">Arrêts planifiés enregistrés</div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="kpi-card kpi-purple">
+                        <span class="kpi-title">Part des Arrêts Planifiés</span>
+                        <div class="kpi-value" id="planSharePct" style="color: var(--vivid-purple);">0.0%</div>
+                        <div class="small text-muted">Ratio Planifié / Total arrêts</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row g-3 mb-4">
+                <div class="col-lg-7">
+                    <div class="dashboard-card">
+                        <div class="card-royal-banner">
+                            <div>
+                                <h2 class="section-heading">Répartition des Arrêts Planifiés par Cause</h2>
+                                <p class="section-sub">Durée par CAUSE_ARRET planifiée</p>
+                            </div>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="planifiesBarChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-5">
+                    <div class="dashboard-card">
+                        <div class="card-royal-banner">
+                            <div>
+                                <h2 class="section-heading">Arrêts Planifiés par Machine</h2>
+                                <p class="section-sub">Répartition par MACHINE</p>
+                            </div>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="planifiesDoughnutChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="dashboard-card">
+                <h2 class="section-heading mb-3">Liste des Arrêts Planifiés</h2>
+                <div class="table-responsive">
+                    <table class="table table-custom">
+                        <thead>
+                            <tr>
+                                <th>DATE</th>
+                                <th>LIGNE</th>
+                                <th>MACHINE</th>
+                                <th>TYPE_ARRET</th>
+                                <th>CAUSE_ARRET</th>
+                                <th class="text-end">DUREE_MIN (<span class="unit-label">min</span>)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="planifiesTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- =====================================================================
+         FENÊTRE MODALE : CALCULER LES KPIs ET SAISIR (AVEC SAUVEGARDE AUTO)
+         ===================================================================== -->
+    <div class="modal fade" id="kpiModal" tabindex="-1" aria-labelledby="kpiModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content shadow-lg">
+                <div class="modal-header modal-header-navy">
+                    <div>
+                        <h5 class="modal-title fw-bold" id="kpiModalLabel">
+                            <i class="bi bi-calculator-fill me-2"></i>Calcul et Saisie Mensuelle des KPIs Maintenance
+                        </h5>
+                        <div class="small" style="color: var(--light-blue);">
+                            Vos saisies sont conservées automatiquement dans le navigateur après avoir cliqué sur Enregistrer
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                </div>
+
+                <div class="modal-body p-4">
+                    <!-- Sélection du mois et de l'unité dans la fenêtre de saisie -->
+                    <div class="row g-3 align-items-end mb-4 p-3 rounded-4" style="background-color: var(--light-blue);">
+                        <div class="col-md-6">
+                            <label for="modalMonthSelect" class="form-label fw-bold mb-1" style="color: var(--navy-deep);">
+                                <i class="bi bi-calendar-check me-1"></i>1. Mois sélectionné :
+                            </label>
+                            <select id="modalMonthSelect" class="form-select fw-semibold">
+                                <option value="2026-01">Janvier 2026</option>
+                                <option value="2026-02">Février 2026</option>
+                                <option value="2026-03">Mars 2026</option>
+                                <option value="2026-04">Avril 2026</option>
+                                <option value="2026-05">Mai 2026</option>
+                                <option value="2026-06">Juin 2026</option>
+                                <option value="2026-07">Juillet 2026</option>
+                                <option value="2026-08">Août 2026</option>
+                                <option value="2026-09">Septembre 2026</option>
+                                <option value="2026-10">Octobre 2026</option>
+                                <option value="2026-11">Novembre 2026</option>
+                                <option value="2026-12">Décembre 2026</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="modalInputUnit" class="form-label fw-bold mb-1" style="color: var(--navy-deep);">
+                                <i class="bi bi-stopwatch me-1"></i>2. Unité des temps saisis :
+                            </label>
+                            <select id="modalInputUnit" class="form-select fw-semibold">
+                                <option value="min" selected>Minutes (min)</option>
+                                <option value="hour">Heures (h)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="row g-4">
+                        <!-- BLOC 1 : Ligne 1 (Sidel) -->
+                        <div class="col-lg-6">
+                            <div class="line-box-sidel">
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <h6 class="fw-bold mb-0 fs-5" style="color: var(--navy-deep);">
+                                        <i class="bi bi-gear-wide-connected me-2" style="color: var(--electric-blue);"></i>Ligne 1 (Sidel)
+                                    </h6>
+                                    <span class="badge rounded-pill" style="background: var(--electric-blue); color: white;">Paramètres</span>
+                                </div>
+
+                                <div class="row g-2">
+                                    <div class="col-sm-6">
+                                        <label class="form-label small fw-semibold mb-1">Temps total de réparation (<span class="modal-unit-text">min</span>)</label>
+                                        <input type="number" step="any" min="0" class="form-control kpi-input" id="l1RepairTime" placeholder="0">
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label class="form-label small fw-semibold mb-1">Nombre de panne</label>
+                                        <input type="number" step="1" min="0" class="form-control kpi-input" id="l1Breakdowns" placeholder="0">
+                                    </div>
+                                    <div class="col-sm-12">
+                                        <label class="form-label small fw-semibold mb-1">Temps de fonctionnement (<span class="modal-unit-text">min</span>)</label>
+                                        <input type="number" step="any" min="0" class="form-control kpi-input" id="l1RunTime" placeholder="0">
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label class="form-label small fw-semibold mb-1">Temps correctif (<span class="modal-unit-text">min</span>)</label>
+                                        <input type="number" step="any" min="0" class="form-control kpi-input" id="l1Corrective" placeholder="0">
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label class="form-label small fw-semibold mb-1">Temps préventifs (<span class="modal-unit-text">min</span>)</label>
+                                        <input type="number" step="any" min="0" class="form-control kpi-input" id="l1Preventive" placeholder="0">
+                                    </div>
+                                </div>
+
+                                <!-- Aperçu des calculs en direct pour Ligne 1 -->
+                                <div class="calc-preview-grid">
+                                    <div class="calc-preview-item"><span>MTTR</span><strong id="prevL1Mttr">0.00 min</strong></div>
+                                    <div class="calc-preview-item"><span>MTBF</span><strong id="prevL1Mtbf">0.00 min</strong></div>
+                                    <div class="calc-preview-item"><span>Taux de panne</span><strong id="prevL1FailRate">0.0000</strong></div>
+                                    <div class="calc-preview-item"><span>Disponibilité machine</span><strong id="prevL1Avail" style="color: var(--vivid-purple);">0.00 %</strong></div>
+                                    <div class="calc-preview-item" style="grid-column: span 2;"><span>Taux de maintenance corrective</span><strong id="prevL1Corr">0.0 %</strong></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- BLOC 2 : Ligne 2 (KHS) -->
+                        <div class="col-lg-6">
+                            <div class="line-box-khs">
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <h6 class="fw-bold mb-0 fs-5" style="color: var(--navy-deep);">
+                                        <i class="bi bi-gear-wide-connected me-2" style="color: var(--emerald-green);"></i>Ligne 2 (KHS)
+                                    </h6>
+                                    <span class="badge rounded-pill" style="background: var(--emerald-green); color: white;">Paramètres</span>
+                                </div>
+
+                                <div class="row g-2">
+                                    <div class="col-sm-6">
+                                        <label class="form-label small fw-semibold mb-1">Temps total de réparation (<span class="modal-unit-text">min</span>)</label>
+                                        <input type="number" step="any" min="0" class="form-control kpi-input" id="l2RepairTime" placeholder="0">
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label class="form-label small fw-semibold mb-1">Nombre de panne</label>
+                                        <input type="number" step="1" min="0" class="form-control kpi-input" id="l2Breakdowns" placeholder="0">
+                                    </div>
+                                    <div class="col-sm-12">
+                                        <label class="form-label small fw-semibold mb-1">Temps de fonctionnement (<span class="modal-unit-text">min</span>)</label>
+                                        <input type="number" step="any" min="0" class="form-control kpi-input" id="l2RunTime" placeholder="0">
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label class="form-label small fw-semibold mb-1">Temps correctif (<span class="modal-unit-text">min</span>)</label>
+                                        <input type="number" step="any" min="0" class="form-control kpi-input" id="l2Corrective" placeholder="0">
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label class="form-label small fw-semibold mb-1">Temps préventifs (<span class="modal-unit-text">min</span>)</label>
+                                        <input type="number" step="any" min="0" class="form-control kpi-input" id="l2Preventive" placeholder="0">
+                                    </div>
+                                </div>
+
+                                <!-- Aperçu des calculs en direct pour Ligne 2 -->
+                                <div class="calc-preview-grid">
+                                    <div class="calc-preview-item"><span>MTTR</span><strong id="prevL2Mttr">0.00 min</strong></div>
+                                    <div class="calc-preview-item"><span>MTBF</span><strong id="prevL2Mtbf">0.00 min</strong></div>
+                                    <div class="calc-preview-item"><span>Taux de panne</span><strong id="prevL2FailRate">0.0000</strong></div>
+                                    <div class="calc-preview-item"><span>Disponibilité machine</span><strong id="prevL2Avail" style="color: var(--vivid-purple);">0.00 %</strong></div>
+                                    <div class="calc-preview-item" style="grid-column: span 2;"><span>Taux de maintenance corrective</span><strong id="prevL2Corr">0.0 %</strong></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer bg-light px-4 py-3">
+                    <button type="button" class="btn btn-outline-secondary fw-semibold px-4" data-bs-dismiss="modal" style="border-radius: 10px;">
+                        Annuler
+                    </button>
+                    <button type="button" id="saveKpisBtn" class="btn fw-semibold px-4 text-white" style="background-color: var(--industrial-blue); border-radius: 10px;">
+                        <i class="bi bi-check2-circle me-1"></i>Enregistrer
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Petite bulle de notification en bas à droite -->
+    <div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1080;">
+        <div id="appToast" class="toast align-items-center text-white border-0 rounded-4 shadow" role="alert" aria-live="assertive" aria-atomic="true" style="background-color: var(--navy-deep);">
+            <div class="d-flex">
+                <div class="toast-body fw-medium" id="appToastBody">Action effectuée.</div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Fermer"></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script Bootstrap (nécessaire pour ouvrir/fermer la fenêtre modale et les notifications) -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+    
+</body>
+</html>
