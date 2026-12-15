@@ -1,5 +1,4 @@
-
-        /* =====================================================================
+/* =====================================================================
            CODE JAVASCRIPT : CERVEAU DU DASHBOARD SAFIA KSIBA
            ===================================================================== */
 
@@ -15,6 +14,11 @@
             STOPPAGES: 'safia_ksiba_stoppages_v1',
             SOURCE_LABEL: 'safia_ksiba_source_label_v1'
         };
+
+        // Configuration de la synchronisation en ligne via JSONBin.io
+        const JSONBIN_BIN_ID = '6b210b619ae09061bbb0c3ed';
+        const JSONBIN_API_KEY = '$2a$10$3bkll4H/F1gUXeYuMbdHK.bwdHbcSnyhk.3AxMOvzlvRELzxYonoG';
+        const JSONBIN_URL = `https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}`;
 
         // 3. Objet "state" : contient l'état actuel de l'application (filtres actifs + données)
         let state = {
@@ -83,24 +87,83 @@
         }
 
         // =====================================================================
-        // FONCTIONS DE SAUVEGARDE PERMANENTE (LOCALSTORAGE)
+        // FONCTIONS DE SAUVEGARDE PARTAGÉE EN LIGNE (JSONBIN) + LOCALSTORAGE
         // =====================================================================
 
-        // Enregistre les KPIs saisis et les arrêts Excel dans le navigateur
-        function saveDataToStorage(sourceLabelText) {
+        // Enregistre les KPIs saisis et les arrêts Excel en ligne (JSONBin) et localement
+        async function saveDataToStorage(sourceLabelText) {
             try {
                 localStorage.setItem(STORAGE_KEYS.MONTHLY_KPIS, JSON.stringify(state.monthlyKpis));
                 localStorage.setItem(STORAGE_KEYS.STOPPAGES, JSON.stringify(state.stoppages));
                 if (sourceLabelText) {
                     localStorage.setItem(STORAGE_KEYS.SOURCE_LABEL, sourceLabelText);
                 }
+
+                const payload = {
+                    monthlyKpis: state.monthlyKpis,
+                    stoppages: state.stoppages,
+                    sourceLabel: sourceLabelText || localStorage.getItem(STORAGE_KEYS.SOURCE_LABEL) || ''
+                };
+
+                const response = await fetch(JSONBIN_URL, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Master-Key': JSONBIN_API_KEY
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    console.warn('Réponse JSONBin non OK lors de la sauvegarde :', response.status);
+                }
             } catch (error) {
-                console.error('Impossible de sauvegarder dans localStorage :', error);
+                console.error('Erreur lors de la sauvegarde en ligne :', error);
             }
         }
 
-        // Charge automatiquement les données précédemment enregistrées à l'ouverture de la page
-        function loadDataFromStorage() {
+        // Charge automatiquement les dernières données enregistrées en ligne à l'ouverture de la page
+        async function loadDataFromStorage() {
+            try {
+                const response = await fetch(`${JSONBIN_URL}/latest`, {
+                    headers: {
+                        'X-Master-Key': JSONBIN_API_KEY
+                    }
+                });
+
+                if (response.ok) {
+                    const result = await response.json();
+                    const cloudData = result.record;
+
+                    if (cloudData && (cloudData.monthlyKpis || cloudData.stoppages)) {
+                        state.monthlyKpis = cloudData.monthlyKpis || {};
+                        state.stoppages = (cloudData.stoppages || []).map(item => ({
+                            ...item,
+                            machine: normalizeMachineName(item.machine)
+                        }));
+
+                        const labelEl = document.getElementById('sidebarDataSourceInfo');
+                        if (labelEl) {
+                            if (cloudData.sourceLabel) {
+                                labelEl.textContent = cloudData.sourceLabel;
+                            } else if (Object.keys(state.monthlyKpis).length > 0 || state.stoppages.length > 0) {
+                                labelEl.textContent = 'Données synchronisées en ligne';
+                            }
+                        }
+
+                        localStorage.setItem(STORAGE_KEYS.MONTHLY_KPIS, JSON.stringify(state.monthlyKpis));
+                        localStorage.setItem(STORAGE_KEYS.STOPPAGES, JSON.stringify(state.stoppages));
+                        if (cloudData.sourceLabel) {
+                            localStorage.setItem(STORAGE_KEYS.SOURCE_LABEL, cloudData.sourceLabel);
+                        }
+                        return;
+                    }
+                }
+            } catch (error) {
+                console.warn('Chargement en ligne indisponible, lecture depuis localStorage :', error);
+            }
+
+            // Repli local si hors connexion ou si le Bin est encore vide
             try {
                 const savedKpis = localStorage.getItem(STORAGE_KEYS.MONTHLY_KPIS);
                 const savedStoppages = localStorage.getItem(STORAGE_KEYS.STOPPAGES);
@@ -110,7 +173,6 @@
                     state.monthlyKpis = JSON.parse(savedKpis);
                 }
                 if (savedStoppages) {
-                    // On ré-applique la normalisation des noms de machines même sur d'anciennes données sauvegardées
                     const parsedStoppages = JSON.parse(savedStoppages);
                     state.stoppages = parsedStoppages.map(item => ({
                         ...item,
@@ -1035,7 +1097,7 @@
                     const sourceInfo = `Fichier : ${file.name} (${parsed.length} lignes)`;
                     document.getElementById('sidebarDataSourceInfo').textContent = sourceInfo;
 
-                    // Sauvegarde automatique des données importées dans localStorage
+                    // Sauvegarde automatique des données importées en ligne et dans localStorage
                     saveDataToStorage(sourceInfo);
 
                     refreshAllViews();
@@ -1106,6 +1168,8 @@
             localStorage.removeItem(STORAGE_KEYS.STOPPAGES);
             localStorage.removeItem(STORAGE_KEYS.SOURCE_LABEL);
 
+            saveDataToStorage('Aucune donnée chargée (0 enregistrement)');
+
             refreshAllViews();
             showToast('Toutes les données et sauvegardes ont été vidées.');
         }
@@ -1113,9 +1177,9 @@
         // =====================================================================
         // DÉMARRAGE DE L'APPLICATION AU CHARGEMENT DE LA PAGE
         // =====================================================================
-        document.addEventListener('DOMContentLoaded', () => {
-            // 1. Charger les données déjà enregistrées lors d'une visite précédente
-            loadDataFromStorage();
+        document.addEventListener('DOMContentLoaded', async () => {
+            // 1. Charger les données déjà enregistrées en ligne ou localement
+            await loadDataFromStorage();
 
             // 2. Brancher les clics sur les boutons du menu latéral gauche
             document.querySelectorAll('.sidebar-link').forEach(btn => {
@@ -1201,8 +1265,8 @@
                 input.addEventListener('input', updateModalLiveCalculations);
             });
 
-            // 7. Bouton "Enregistrer" de la fenêtre KPI : sauvegarde définitive dans localStorage
-            document.getElementById('saveKpisBtn').addEventListener('click', () => {
+            // 7. Bouton "Enregistrer" de la fenêtre KPI : sauvegarde définitive en ligne et localement
+            document.getElementById('saveKpisBtn').addEventListener('click', async () => {
                 const selectedMonth = document.getElementById('modalMonthSelect').value;
                 const unit = document.getElementById('modalInputUnit').value;
                 const toMin = (val) => unit === 'hour' ? (Number(val) || 0) * 60 : (Number(val) || 0);
@@ -1226,8 +1290,8 @@
                     }
                 };
 
-                // Enregistre dans la mémoire persistante du navigateur
-                saveDataToStorage();
+                // Enregistre en ligne et dans la mémoire locale du navigateur
+                await saveDataToStorage();
 
                 state.monthFilter = selectedMonth;
                 document.getElementById('filterMonth').value = selectedMonth;
@@ -1255,4 +1319,3 @@
             // 9. Affichage initial du tableau de bord
             refreshAllViews();
         });
-  
