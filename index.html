@@ -26,7 +26,6 @@
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="index.js"></script>
     <link rel="stylesheet" href="index.css">
-    
 </head>
 <body>
 
@@ -127,7 +126,7 @@
          ===================================================================== -->
     <main class="main-wrapper">
 
-        <!-- Bannière d'en-tête bleu marine -->
+        <!-- Bannière d'en-tête bleu marine avec arrière-plan Safia -->
         <section class="hero-banner">
             <div class="row align-items-center g-3">
                 <div class="col-lg-8">
@@ -215,13 +214,13 @@
         </section>
 
         <!-- =================================================================
-             VUE 1 : SYNTHÈSE & KPI
+             VUE 1 : SYNTHÈSE & KPI (4 CARTES KPI)
              ================================================================= -->
         <div id="view-synthese" class="dashboard-view">
-            <!-- Rangée des 5 cartes KPI -->
+            <!-- Rangée des 4 cartes KPI -->
             <div class="row g-3 mb-4" id="kpiCardsRow">
                 <!-- KPI 1 : MTTR -->
-                <div class="col-sm-6 col-xl">
+                <div class="col-sm-6 col-xl-3">
                     <div class="kpi-card" id="cardMttr">
                         <div class="d-flex justify-content-between align-items-start">
                             <span class="kpi-title">MTTR</span>
@@ -237,7 +236,7 @@
                 </div>
 
                 <!-- KPI 2 : MTBF -->
-                <div class="col-sm-6 col-xl">
+                <div class="col-sm-6 col-xl-3">
                     <div class="kpi-card kpi-positive" id="cardMtbf">
                         <div class="d-flex justify-content-between align-items-start">
                             <span class="kpi-title">MTBF</span>
@@ -252,24 +251,8 @@
                     </div>
                 </div>
 
-                <!-- KPI 3 : Taux de panne -->
-                <div class="col-sm-6 col-xl">
-                    <div class="kpi-card kpi-slate" id="cardFailureRate">
-                        <div class="d-flex justify-content-between align-items-start">
-                            <span class="kpi-title">Taux de panne</span>
-                            <span class="badge rounded-pill" style="background: rgba(22,119,255,0.14); color: var(--electric-blue);">Fréquence</span>
-                        </div>
-                        <div class="kpi-value" id="kpiFailureRateVal">0</div>
-                        <div class="kpi-formula">Nb pannes / T. fonct.</div>
-                        <div class="kpi-sub-split">
-                            <span><strong>L1 :</strong> <span id="kpiFailureRateL1">0</span></span>
-                            <span><strong>L2 :</strong> <span id="kpiFailureRateL2">0</span></span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- KPI 4 : Disponibilité machine -->
-                <div class="col-sm-6 col-xl">
+                <!-- KPI 3 : Disponibilité machine -->
+                <div class="col-sm-6 col-xl-3">
                     <div class="kpi-card kpi-purple" id="cardAvailability">
                         <div class="d-flex justify-content-between align-items-start">
                             <span class="kpi-title">Disponibilité</span>
@@ -284,8 +267,8 @@
                     </div>
                 </div>
 
-                <!-- KPI 5 : Taux de maintenance corrective -->
-                <div class="col-sm-12 col-xl">
+                <!-- KPI 4 : Taux de maintenance corrective -->
+                <div class="col-sm-6 col-xl-3">
                     <div class="kpi-card kpi-warning" id="cardCorrective">
                         <div class="d-flex justify-content-between align-items-start">
                             <span class="kpi-title">Maint. Corrective</span>
@@ -358,7 +341,7 @@
         </div>
 
         <!-- =================================================================
-             VUE 2 : ARRÊTS INTERNES (PARETO PANNES MACHINES UNIQUEMENT)
+             VUE 2 : ARRÊTS INTERNES (PARETO MACHINES + PARETO CAUSES EN COURBE)
              ================================================================= -->
         <div id="view-internes" class="dashboard-view d-none">
             <div class="dashboard-card mb-4" style="border-left: 5px solid var(--industrial-blue);">
@@ -396,19 +379,34 @@
                 </div>
             </div>
 
-            <!-- Graphique Pareto -->
+            <!-- Graphique 1 : Pareto des Machines -->
             <div class="dashboard-card mb-4">
                 <div class="card-royal-banner">
                     <div>
                         <h2 class="section-heading">Pareto des Pannes Machines (Arrêts Internes)</h2>
                         <p class="section-sub">
                             <i class="bi bi-info-circle-fill me-1"></i>
-                            Passez la souris sur chaque barre machine pour afficher le détail des pannes (hors micro-arrêts).
+                            Passez la souris sur chaque barre machine pour afficher le Pareto des causes d'arrêts et le détail des pannes.
                         </p>
                     </div>
                 </div>
                 <div class="chart-container-lg">
                     <canvas id="paretoChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Graphique 2 : Pareto des Causes d'Arrêts (Barres + Courbe Cumulée %) -->
+            <div class="dashboard-card mb-4">
+                <div class="card-royal-banner">
+                    <div>
+                        <h2 class="section-heading">Pareto des Causes d'Arrêts (Barres &amp; Courbe Cumulée %)</h2>
+                        <p class="section-sub">
+                            Classement des causes de pannes machines par durée décroissante avec courbe du pourcentage cumulé
+                        </p>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <canvas id="paretoCausesChart"></canvas>
                 </div>
             </div>
 
@@ -475,7 +473,7 @@
                         <div class="card-royal-banner">
                             <div>
                                 <h2 class="section-heading">Évolution des Arrêts Hors Tirage</h2>
-                                <p class="section-sub">Suivi chronologique par date</p>
+                                <p class="section-sub">Suivi chronologique par date (survolez un point pour voir la liste détaillée du jour)</p>
                             </div>
                         </div>
                         <div class="chart-container">
@@ -682,13 +680,12 @@
                                     </div>
                                 </div>
 
-                                <!-- Aperçu des calculs en direct pour Ligne 1 -->
+                                <!-- Aperçu des calculs en direct pour Ligne 1 (4 KPIs) -->
                                 <div class="calc-preview-grid">
                                     <div class="calc-preview-item"><span>MTTR</span><strong id="prevL1Mttr">0.00 min</strong></div>
                                     <div class="calc-preview-item"><span>MTBF</span><strong id="prevL1Mtbf">0.00 min</strong></div>
-                                    <div class="calc-preview-item"><span>Taux de panne</span><strong id="prevL1FailRate">0.0000</strong></div>
-                                    <div class="calc-preview-item"><span>Disponibilité machine</span><strong id="prevL1Avail" style="color: var(--vivid-purple);">0.00 %</strong></div>
-                                    <div class="calc-preview-item" style="grid-column: span 2;"><span>Taux de maintenance corrective</span><strong id="prevL1Corr">0.0 %</strong></div>
+                                    <div class="calc-preview-item"><span>Disponibilité machine</span><strong id="prevL1Avail" style="color: var(--vivid-purple);">0.0 %</strong></div>
+                                    <div class="calc-preview-item"><span>Taux de maintenance corrective</span><strong id="prevL1Corr">0.0 %</strong></div>
                                 </div>
                             </div>
                         </div>
@@ -726,13 +723,12 @@
                                     </div>
                                 </div>
 
-                                <!-- Aperçu des calculs en direct pour Ligne 2 -->
+                                <!-- Aperçu des calculs en direct pour Ligne 2 (4 KPIs) -->
                                 <div class="calc-preview-grid">
                                     <div class="calc-preview-item"><span>MTTR</span><strong id="prevL2Mttr">0.00 min</strong></div>
                                     <div class="calc-preview-item"><span>MTBF</span><strong id="prevL2Mtbf">0.00 min</strong></div>
-                                    <div class="calc-preview-item"><span>Taux de panne</span><strong id="prevL2FailRate">0.0000</strong></div>
-                                    <div class="calc-preview-item"><span>Disponibilité machine</span><strong id="prevL2Avail" style="color: var(--vivid-purple);">0.00 %</strong></div>
-                                    <div class="calc-preview-item" style="grid-column: span 2;"><span>Taux de maintenance corrective</span><strong id="prevL2Corr">0.0 %</strong></div>
+                                    <div class="calc-preview-item"><span>Disponibilité machine</span><strong id="prevL2Avail" style="color: var(--vivid-purple);">0.0 %</strong></div>
+                                    <div class="calc-preview-item"><span>Taux de maintenance corrective</span><strong id="prevL2Corr">0.0 %</strong></div>
                                 </div>
                             </div>
                         </div>
@@ -763,7 +759,5 @@
 
     <!-- Script Bootstrap (nécessaire pour ouvrir/fermer la fenêtre modale et les notifications) -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-
-    
 </body>
 </html>
