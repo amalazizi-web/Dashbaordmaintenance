@@ -208,18 +208,19 @@
             transition: margin-left 0.3s ease;
         }
 
-  .hero-banner {
+ .hero-banner {
   background:
     linear-gradient(
       90deg,
-      rgba(13, 27, 46, 0.96) 0%,
-      rgba(13, 27, 46, 0.88) 34%,
-      rgba(16, 36, 62, 0.38) 58%,
-      rgba(13, 27, 46, 0.55) 100%
+      #072242 0%,
+      #0b315e 42%,
+      rgba(11, 49, 94, 0.72) 56%,
+      rgba(11, 49, 94, 0.48) 78%,
+      rgba(7, 34, 66, 0.78) 100%
     ),
     url("./hero-bg.png");
   background-size: cover;
-  background-position: 68% center;
+  background-position: 75% 22%;
   background-repeat: no-repeat;
   color: var(--white);
   border-radius: 16px;
