@@ -213,14 +213,14 @@
     linear-gradient(
       90deg,
       #072242 0%,
-      #0b315e 42%,
-      rgba(11, 49, 94, 0.72) 56%,
-      rgba(11, 49, 94, 0.48) 78%,
-      rgba(7, 34, 66, 0.78) 100%
+      #0b315e 40%,
+      rgba(11, 49, 94, 0.45) 55%,
+      rgba(11, 49, 94, 0.28) 72%,
+      rgba(7, 34, 66, 0.72) 100%
     ),
     url("./hero-bg.png");
-  background-size: cover;
-  background-position: 75% 22%;
+  background-size: 130% auto;
+  background-position: 72% 18%;
   background-repeat: no-repeat;
   color: var(--white);
   border-radius: 16px;
