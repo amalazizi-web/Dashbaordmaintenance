@@ -341,7 +341,7 @@
         </div>
 
         <!-- =================================================================
-             VUE 2 : ARRÊTS INTERNES (PARETO MACHINES + PARETO CAUSES EN COURBE)
+             VUE 2 : ARRÊTS INTERNES (PARETO MACHINES + PARETO CAUSES EN TOOLTIP)
              ================================================================= -->
         <div id="view-internes" class="dashboard-view d-none">
             <div class="dashboard-card mb-4" style="border-left: 5px solid var(--industrial-blue);">
@@ -379,34 +379,19 @@
                 </div>
             </div>
 
-            <!-- Graphique 1 : Pareto des Machines -->
+            <!-- Graphique Pareto des Machines (Pareto des causes dans l'infobulle au survol) -->
             <div class="dashboard-card mb-4">
                 <div class="card-royal-banner">
                     <div>
                         <h2 class="section-heading">Pareto des Pannes Machines (Arrêts Internes)</h2>
                         <p class="section-sub">
                             <i class="bi bi-info-circle-fill me-1"></i>
-                            Passez la souris sur chaque barre machine pour afficher le Pareto des causes d'arrêts et le détail des pannes.
+                            Passez le curseur sur la barre d'une machine pour afficher son Pareto des causes d'arrêts et le détail des pannes.
                         </p>
                     </div>
                 </div>
                 <div class="chart-container-lg">
                     <canvas id="paretoChart"></canvas>
-                </div>
-            </div>
-
-            <!-- Graphique 2 : Pareto des Causes d'Arrêts (Barres + Courbe Cumulée %) -->
-            <div class="dashboard-card mb-4">
-                <div class="card-royal-banner">
-                    <div>
-                        <h2 class="section-heading">Pareto des Causes d'Arrêts (Barres &amp; Courbe Cumulée %)</h2>
-                        <p class="section-sub">
-                            Classement des causes de pannes machines par durée décroissante avec courbe du pourcentage cumulé
-                        </p>
-                    </div>
-                </div>
-                <div class="chart-container">
-                    <canvas id="paretoCausesChart"></canvas>
                 </div>
             </div>
 
