@@ -207,20 +207,19 @@
             padding: 1.5rem 1.75rem 3rem;
             transition: margin-left 0.3s ease;
         }
-
- .hero-banner {
+.hero-banner {
   background:
     linear-gradient(
       90deg,
       #072242 0%,
-      #0b315e 40%,
-      rgba(11, 49, 94, 0.45) 55%,
-      rgba(11, 49, 94, 0.28) 72%,
+      #0b315e 44%,
+      rgba(11, 49, 94, 0.35) 58%,
+      rgba(11, 49, 94, 0.18) 72%,
       rgba(7, 34, 66, 0.72) 100%
     ),
     url("./hero-bg.png");
-  background-size: 130% auto;
-  background-position: 72% 18%;
+  background-size: 165% auto;
+  background-position: 62% 34%;
   background-repeat: no-repeat;
   color: var(--white);
   border-radius: 16px;
@@ -229,8 +228,7 @@
   box-shadow: 0 8px 24px rgba(7, 34, 66, 0.18);
   position: relative;
   overflow: hidden;
-}
-        /* Effet lumineux décoratif dans le coin droit de la bannière */
+}       /* Effet lumineux décoratif dans le coin droit de la bannière */
         .hero-banner::after {
             content: "";
             position: absolute;
