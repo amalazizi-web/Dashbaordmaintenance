@@ -31,7 +31,6 @@ let charts = {
     syntheseBar: null,
     syntheseDoughnut: null,
     pareto: null,
-    paretoCauses: null,
     htTrend: null,
     htCause: null,
     planBar: null,
@@ -455,13 +454,13 @@ function renderSyntheseView() {
 }
 
 // =====================================================================
-// VUE 2 : PARETO DES ARRÊTS INTERNES (PARETO MACHINES + PARETO CAUSES)
+// VUE 2 : PARETO DES ARRÊTS INTERNES (PARETO CAUSES DANS L'INFOBULLE)
 // =====================================================================
 function renderInternesView() {
     const pannesMachinesData = getFilteredStoppages().filter(d => isParetoMachineBreakdown(d.type));
     const totalPanneMin = pannesMachinesData.reduce((s, d) => s + d.durationMin, 0);
 
-    // 1. Regroupement par machine
+    // Regroupement par machine
     const machineMap = {};
     pannesMachinesData.forEach(item => {
         const mName = normalizeMachineName(item.machine);
@@ -496,7 +495,6 @@ function renderInternesView() {
         cumPercentages.push(Number(pct.toFixed(1)));
     });
 
-    // Graphique 1 : Pareto des Machines
     if (charts.pareto) charts.pareto.destroy();
     charts.pareto = new Chart(document.getElementById('paretoChart').getContext('2d'), {
         type: 'bar',
@@ -547,7 +545,7 @@ function renderInternesView() {
             },
             plugins: {
                 legend: { position: 'top' },
-                // Infobulle au survol affichant le Pareto des causes d'arrêts + le détail
+                // Infobulle au survol affichant le Pareto des causes d'arrêts de la machine survolée
                 tooltip: {
                     backgroundColor: '#061E3A',
                     titleFont: { family: 'Inter', size: 13, weight: 'bold' },
@@ -568,7 +566,7 @@ function renderInternesView() {
                             // Pareto des causes d'arrêts pour cette machine (trié par durée décroissante)
                             const causeTotals = {};
                             mObj.details.forEach(d => {
-                                const c = d.cause || 'Non spécifiée';
+                                const c = String(d.cause || 'Non spécifiée').trim() || 'Non spécifiée';
                                 causeTotals[c] = (causeTotals[c] || 0) + d.durationMin;
                             });
                             const sortedCauses = Object.entries(causeTotals).sort((a, b) => b[1] - a[1]);
@@ -587,121 +585,6 @@ function renderInternesView() {
                                 lines.push(`• [${d.date}] ${d.cause} (${formatDuration(d.durationMin, true)})`);
                             });
                             return lines;
-                        }
-                    }
-                }
-            },
-            scales: {
-                y: {
-                    beginAtZero: true,
-                    grace: '15%',
-                    position: 'left',
-                    title: { display: true, text: state.unit === 'hour' ? 'Durée (Heures)' : 'Durée (Minutes)' }
-                },
-                y1: {
-                    beginAtZero: true,
-                    max: 110,
-                    position: 'right',
-                    grid: { drawOnChartArea: false },
-                    title: { display: true, text: 'Cumul (%)' },
-                    ticks: { callback: v => v <= 100 ? v + '%' : '' }
-                }
-            }
-        }
-    });
-
-    // 2. Graphique 2 : Pareto des Causes d'Arrêts (Barres + Courbe Cumulée %)
-    const globalCauseMap = {};
-    pannesMachinesData.forEach(item => {
-        const cName = String(item.cause || 'Non spécifiée').trim() || 'Non spécifiée';
-        globalCauseMap[cName] = (globalCauseMap[cName] || 0) + item.durationMin;
-    });
-
-    const sortedGlobalCauses = Object.entries(globalCauseMap)
-        .map(([cause, totalMin]) => ({ cause, totalMin }))
-        .sort((a, b) => b.totalMin - a.totalMin);
-
-    const causeLabels = [];
-    const causeBarValues = [];
-    const causeCumPercentages = [];
-    let cumCauseAllMin = 0;
-
-    sortedGlobalCauses.forEach(c => {
-        causeLabels.push(c.cause);
-        causeBarValues.push(Number((c.totalMin * factor).toFixed(2)));
-        cumCauseAllMin += c.totalMin;
-        const cPct = totalPanneMin > 0 ? (cumCauseAllMin / totalPanneMin) * 100 : 0;
-        causeCumPercentages.push(Number(cPct.toFixed(1)));
-    });
-
-    if (charts.paretoCauses) charts.paretoCauses.destroy();
-    charts.paretoCauses = new Chart(document.getElementById('paretoCausesChart').getContext('2d'), {
-        type: 'bar',
-        data: {
-            labels: causeLabels,
-            datasets: [
-                {
-                    type: 'line',
-                    label: 'Courbe Cumul Causes (%)',
-                    data: causeCumPercentages,
-                    borderColor: '#DC2626',
-                    backgroundColor: '#DC2626',
-                    borderWidth: 3,
-                    pointRadius: 5,
-                    pointHoverRadius: 7,
-                    yAxisID: 'y1',
-                    tension: 0.25,
-                    datalabels: {
-                        align: 'top',
-                        anchor: 'end',
-                        color: '#B91C1C',
-                        font: { weight: 'bold', size: 10 },
-                        formatter: (v) => `${v}%`
-                    }
-                },
-                {
-                    type: 'bar',
-                    label: `Durée par Cause (${state.unit === 'hour' ? 'h' : 'min'})`,
-                    data: causeBarValues,
-                    backgroundColor: '#12529C',
-                    borderRadius: 8,
-                    yAxisID: 'y',
-                    datalabels: {
-                        anchor: 'end',
-                        align: 'top',
-                        color: '#061E3A',
-                        font: { weight: 'bold', size: 11 },
-                        formatter: (v) => v > 0 ? v : ''
-                    }
-                }
-            ]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            interaction: {
-                mode: 'index',
-                intersect: false
-            },
-            plugins: {
-                legend: { position: 'top' },
-                tooltip: {
-                    backgroundColor: '#061E3A',
-                    titleFont: { family: 'Inter', size: 13, weight: 'bold' },
-                    bodyFont: { family: 'Inter', size: 12 },
-                    padding: 12,
-                    cornerRadius: 10,
-                    callbacks: {
-                        afterBody: function(context) {
-                            const idx = context[0].dataIndex;
-                            const cObj = sortedGlobalCauses[idx];
-                            if (!cObj) return [];
-                            const part = totalPanneMin > 0 ? ((cObj.totalMin / totalPanneMin) * 100).toFixed(1) : '0.0';
-                            const cum = causeCumPercentages[idx] ?? 0;
-                            return [
-                                `Part de cette cause : ${part}%`,
-                                `Cumul Pareto : ${cum}%`
-                            ];
                         }
                     }
                 }
