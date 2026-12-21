@@ -1,13 +1,34 @@
 /* =====================================================================
-   CODE JAVASCRIPT : CERVEAU DU DASHBOARD SAFIA KSIBA
+   CODE JAVASCRIPT : CERVEAU DU DASHBOARD SAFIA KSIBA (FIREBASE SYNC)
    ===================================================================== */
+
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import {
+    getDatabase,
+    ref,
+    onValue,
+    update,
+    remove
+} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 
 // 1. Activation du plugin d'affichage des valeurs numériques sur les graphiques
 if (window.Chart && window.ChartDataLabels) {
     Chart.register(ChartDataLabels);
 }
 
-// 2. Clés utilisées pour sauvegarder les données dans la mémoire du navigateur (localStorage)
+// 2. Configuration Firebase Realtime Database (partage équipe multi-mois)
+const FIREBASE_CONFIG = {
+    databaseURL: 'https://databasemaintenance-default-rtdb.firebaseio.com'
+};
+const firebaseApp = initializeApp(FIREBASE_CONFIG);
+const db = getDatabase(firebaseApp);
+
+const DB_PATHS = {
+    MONTHS: 'dashboard/months',
+    META: 'dashboard/meta'
+};
+
+// Clés de cache local (secours hors ligne uniquement)
 const STORAGE_KEYS = {
     MONTHLY_KPIS: 'safia_ksiba_monthly_kpis_v1',
     STOPPAGES: 'safia_ksiba_stoppages_v1',
@@ -18,13 +39,17 @@ const STORAGE_KEYS = {
 let state = {
     currentView: 'synthese', // Onglet affiché ('synthese', 'internes', 'hors-tirage', 'planifies')
     lineFilter: 'ALL',       // Ligne choisie ('ALL', 'Sidel', 'KHS')
-    monthFilter: '2026-12',  // Mois choisi
+    monthFilter: '2026-12',  // Mois choisi ('ALL' ou 'YYYY-MM')
     dateFrom: '',            // Date début du calendrier
     dateTo: '',              // Date fin du calendrier
     unit: 'min',             // Unité d'affichage ('min' ou 'hour')
-    stoppages: [],           // Liste des arrêts importés depuis Excel
-    monthlyKpis: {}          // KPIs saisis par mois (ex: { "2026-12": { L1: {...}, L2: {...} } })
+    stoppages: [],           // Liste consolidée des arrêts (tous mois confondus)
+    monthlyKpis: {},         // KPIs par mois (ex: { "2026-12": { L1: {...}, L2: {...} } })
+    monthSourceLabels: {}    // Libellé du fichier source par mois
 };
+
+let stoppagesByMonth = {};   // Map interne { "2026-12": [ ... ] }
+let isInitialFirebaseLoad = true;
 
 // 4. Objet "charts" : garde en mémoire chaque graphique pour pouvoir le détruire avant de le redessiner
 let charts = {
@@ -47,20 +72,15 @@ function normalizeMachineName(rawMachine) {
     const simplified = original
         .toLowerCase()
         .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '') // Enlève les accents
-        .replace(/[^a-z0-9]/g, '');      // Garde uniquement les lettres et chiffres
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]/g, '');
 
-    // Cas particulier : Souffleuse et SB014 sont la même machine
     if (simplified.includes('souffleuse') || simplified.includes('soufleuse') || simplified.includes('sb014')) {
         return 'Souffleuse (SB014)';
     }
-
-    // Cas particulier : Étiqueteuse
     if (simplified.includes('etiqu') || simplified.includes('etiq')) {
         return 'Étiqueteuse';
     }
-
-    // Autres machines courantes d'embouteillage
     if (simplified.includes('soutireuse') || simplified.includes('soutir')) return 'Soutireuse';
     if (simplified.includes('boucheuse') || simplified.includes('bouchon')) return 'Boucheuse';
     if (simplified.includes('fardeleuse') || simplified.includes('fardel')) return 'Fardeleuse';
@@ -74,10 +94,14 @@ function normalizeMachineName(rawMachine) {
     return cleanSpaces.charAt(0).toUpperCase() + cleanSpaces.slice(1);
 }
 
+function round2(num) {
+    return Math.round((Number(num) || 0) * 100) / 100;
+}
+
 // =====================================================================
-// FONCTIONS DE SAUVEGARDE PERMANENTE (LOCALSTORAGE)
+// CACHE LOCAL (SECOURS HORS LIGNE UNIQUEMENT)
 // =====================================================================
-function saveDataToStorage(sourceLabelText) {
+function saveLocalCache(sourceLabelText) {
     try {
         localStorage.setItem(STORAGE_KEYS.MONTHLY_KPIS, JSON.stringify(state.monthlyKpis));
         localStorage.setItem(STORAGE_KEYS.STOPPAGES, JSON.stringify(state.stoppages));
@@ -85,34 +109,165 @@ function saveDataToStorage(sourceLabelText) {
             localStorage.setItem(STORAGE_KEYS.SOURCE_LABEL, sourceLabelText);
         }
     } catch (error) {
-        console.error('Impossible de sauvegarder dans localStorage :', error);
+        console.error('Cache local indisponible :', error);
     }
 }
 
-function loadDataFromStorage() {
+function loadLocalCache() {
     try {
         const savedKpis = localStorage.getItem(STORAGE_KEYS.MONTHLY_KPIS);
         const savedStoppages = localStorage.getItem(STORAGE_KEYS.STOPPAGES);
         const savedLabel = localStorage.getItem(STORAGE_KEYS.SOURCE_LABEL);
 
         if (savedKpis) {
-            state.monthlyKpis = JSON.parse(savedKpis);
+            state.monthlyKpis = JSON.parse(savedKpis) || {};
         }
         if (savedStoppages) {
-            const parsedStoppages = JSON.parse(savedStoppages);
-            state.stoppages = parsedStoppages.map(item => ({
+            const parsed = JSON.parse(savedStoppages) || [];
+            state.stoppages = parsed.map(item => ({
                 ...item,
                 machine: normalizeMachineName(item.machine)
             }));
         }
         if (savedLabel) {
-            document.getElementById('sidebarDataSourceInfo').textContent = savedLabel;
-        } else if (Object.keys(state.monthlyKpis).length > 0) {
-            document.getElementById('sidebarDataSourceInfo').textContent = 'KPIs enregistrés chargés depuis la mémoire';
+            document.getElementById('sidebarDataSourceInfo').textContent = `${savedLabel} (cache local)`;
         }
     } catch (error) {
-        console.error('Erreur lors du chargement depuis localStorage :', error);
+        console.error('Erreur lecture cache local :', error);
     }
+}
+
+// =====================================================================
+// SYNCHRONISATION FIREBASE REALTIME DATABASE (MULTI-MOIS & PARTAGÉE)
+// =====================================================================
+function rebuildStoppagesFromMonthsMap() {
+    const merged = [];
+    Object.entries(stoppagesByMonth).forEach(([monthKey, items]) => {
+        if (!Array.isArray(items)) return;
+        items.forEach(item => {
+            merged.push({
+                date: item.date || `${monthKey}-01`,
+                line: item.line || 'Sidel',
+                machine: normalizeMachineName(item.machine),
+                durationMin: Number(item.durationMin) || 0,
+                type: normalizeStopType(item.type),
+                cause: item.cause || 'Non spécifiée'
+            });
+        });
+    });
+    state.stoppages = merged;
+}
+
+function applyRemoteMonthsSnapshot(monthsData) {
+    const nextKpis = {};
+    const nextStoppagesByMonth = {};
+    const nextLabels = {};
+
+    Object.entries(monthsData || {}).forEach(([monthKey, monthNode]) => {
+        if (!monthNode || typeof monthNode !== 'object') return;
+
+        // Support rétrocompatible si un ancien nœud avait L1/L2 directement sous le mois
+        const l1Node = monthNode.L1 || monthNode.kpis?.L1;
+        const l2Node = monthNode.L2 || monthNode.kpis?.L2;
+
+        if (l1Node || l2Node) {
+            nextKpis[monthKey] = {
+                L1: l1Node ? {
+                    repairTimeMin: round2(l1Node.repairTimeMin),
+                    breakdowns: Number(l1Node.breakdowns) || 0,
+                    runTimeMin: round2(l1Node.runTimeMin),
+                    correctiveMin: round2(l1Node.correctiveMin),
+                    preventiveMin: round2(l1Node.preventiveMin),
+                    _saved: Boolean(l1Node._saved ?? true),
+                    updatedAt: l1Node.updatedAt || null
+                } : { repairTimeMin: 0, breakdowns: 0, runTimeMin: 0, correctiveMin: 0, preventiveMin: 0, _saved: false },
+                L2: l2Node ? {
+                    repairTimeMin: round2(l2Node.repairTimeMin),
+                    breakdowns: Number(l2Node.breakdowns) || 0,
+                    runTimeMin: round2(l2Node.runTimeMin),
+                    correctiveMin: round2(l2Node.correctiveMin),
+                    preventiveMin: round2(l2Node.preventiveMin),
+                    _saved: Boolean(l2Node._saved ?? true),
+                    updatedAt: l2Node.updatedAt || null
+                } : { repairTimeMin: 0, breakdowns: 0, runTimeMin: 0, correctiveMin: 0, preventiveMin: 0, _saved: false }
+            };
+        }
+
+        if (Array.isArray(monthNode.stoppages)) {
+            nextStoppagesByMonth[monthKey] = monthNode.stoppages;
+        }
+
+        if (monthNode.sourceLabel) {
+            nextLabels[monthKey] = monthNode.sourceLabel;
+        }
+    });
+
+    state.monthlyKpis = nextKpis;
+    stoppagesByMonth = nextStoppagesByMonth;
+    state.monthSourceLabels = nextLabels;
+    rebuildStoppagesFromMonthsMap();
+
+    const activeLabel =
+        state.monthSourceLabels[state.monthFilter] ||
+        Object.values(state.monthSourceLabels).slice(-1)[0] ||
+        (Object.keys(state.monthlyKpis).length > 0 ? 'Synchronisé avec Firebase (partagé)' : 'Aucune donnée chargée (0 enregistrement)');
+
+    document.getElementById('sidebarDataSourceInfo').textContent = activeLabel;
+    saveLocalCache(activeLabel);
+
+    // Si la modale KPI est ouverte sur un mois, rafraîchir ses valeurs sans casser la saisie en cours
+    const modalEl = document.getElementById('kpiModal');
+    if (modalEl && !modalEl.classList.contains('show')) {
+        refreshAllViews();
+    } else if (isInitialFirebaseLoad) {
+        refreshAllViews();
+    }
+    isInitialFirebaseLoad = false;
+}
+
+function startFirebaseSync() {
+    const monthsRef = ref(db, DB_PATHS.MONTHS);
+    onValue(
+        monthsRef,
+        (snapshot) => {
+            const data = snapshot.val() || {};
+            applyRemoteMonthsSnapshot(data);
+        },
+        (error) => {
+            console.error('Erreur de synchronisation Firebase :', error);
+            showToast('Connexion Firebase indisponible : affichage du cache local.');
+        }
+    );
+}
+
+async function saveLineKpiToFirebase(monthKey, lineKey, linePayload) {
+    const cleanPayload = {
+        repairTimeMin: round2(linePayload.repairTimeMin),
+        breakdowns: Number(linePayload.breakdowns) || 0,
+        runTimeMin: round2(linePayload.runTimeMin),
+        correctiveMin: round2(linePayload.correctiveMin),
+        preventiveMin: round2(linePayload.preventiveMin),
+        _saved: true,
+        updatedAt: Date.now()
+    };
+
+    await update(ref(db, `${DB_PATHS.MONTHS}/${monthKey}/${lineKey}`), cleanPayload);
+    await update(ref(db, DB_PATHS.META), {
+        lastUpdatedAt: Date.now(),
+        lastMonth: monthKey
+    });
+}
+
+async function saveMonthStoppagesToFirebase(monthKey, stoppagesList, sourceLabel) {
+    await update(ref(db, `${DB_PATHS.MONTHS}/${monthKey}`), {
+        stoppages: stoppagesList,
+        sourceLabel,
+        stoppagesUpdatedAt: Date.now()
+    });
+    await update(ref(db, DB_PATHS.META), {
+        lastUpdatedAt: Date.now(),
+        lastMonth: monthKey
+    });
 }
 
 // =====================================================================
@@ -230,7 +385,7 @@ function switchView(viewName) {
 }
 
 // =====================================================================
-// VUE 1 : SYNTHÈSE & KPIs (4 KPIs : MTTR, MTBF, Disponibilité, Corrective)
+// VUE 1 : SYNTHÈSE & KPIs
 // =====================================================================
 function getSelectedMonthForKpis() {
     if (state.monthFilter !== 'ALL') return state.monthFilter;
@@ -246,7 +401,7 @@ function getAggregatedKpisForSelection() {
     const sumBloc = (blocKey) => {
         return monthsToInclude.reduce((acc, m) => {
             const entry = state.monthlyKpis[m]?.[blocKey];
-            if (entry) {
+            if (entry && entry._saved) {
                 acc.repairTimeMin += Number(entry.repairTimeMin) || 0;
                 acc.breakdowns += Number(entry.breakdowns) || 0;
                 acc.runTimeMin += Number(entry.runTimeMin) || 0;
@@ -287,7 +442,6 @@ function getAggregatedKpisForSelection() {
 function renderSyntheseView() {
     const kpis = getAggregatedKpisForSelection();
 
-    // Mise à jour des valeurs dans les 4 cartes KPI
     document.getElementById('kpiMttrVal').textContent = kpis.global.hasSavedEntry ? formatFloatDuration(kpis.global.mttrMin) : '0';
     document.getElementById('kpiMttrL1').textContent = kpis.l1.hasSavedEntry ? formatFloatDuration(kpis.l1.mttrMin) : '0';
     document.getElementById('kpiMttrL2').textContent = kpis.l2.hasSavedEntry ? formatFloatDuration(kpis.l2.mttrMin) : '0';
@@ -296,7 +450,6 @@ function renderSyntheseView() {
     document.getElementById('kpiMtbfL1').textContent = kpis.l1.hasSavedEntry ? formatFloatDuration(kpis.l1.mtbfMin) : '0';
     document.getElementById('kpiMtbfL2').textContent = kpis.l2.hasSavedEntry ? formatFloatDuration(kpis.l2.mtbfMin) : '0';
 
-    // Vérification de la norme Disponibilité (> 80%)
     const availVal = kpis.global.hasSavedEntry ? kpis.global.availability : 0;
     document.getElementById('kpiAvailVal').textContent = `${availVal.toFixed(1)}%`;
     document.getElementById('kpiAvailL1').textContent = `${(kpis.l1.hasSavedEntry ? kpis.l1.availability : 0).toFixed(1)}%`;
@@ -326,7 +479,6 @@ function renderSyntheseView() {
         availNote.textContent = 'MTBF / (MTTR + MTBF) · Norme > 80%';
     }
 
-    // Vérification de la norme Maintenance Corrective (< 25%)
     const corrVal = kpis.global.hasSavedEntry ? kpis.global.correctiveRate : 0;
     document.getElementById('kpiCorrVal').textContent = `${corrVal.toFixed(1)}%`;
     document.getElementById('kpiCorrL1').textContent = `${(kpis.l1.hasSavedEntry ? kpis.l1.correctiveRate : 0).toFixed(1)}%`;
@@ -359,7 +511,6 @@ function renderSyntheseView() {
 
     document.getElementById('syntheseUnitBadge').textContent = state.unit === 'hour' ? 'Unité : Heures (h)' : 'Unité : Minutes (min)';
 
-    // Graphiques de synthèse par typologie
     const filtered = getFilteredStoppages();
     const categories = ['Panne machine', 'Autre arrêt interne', 'Micro-arrêt', 'Arrêt hors tirage', 'Arrêt planifié'];
     const factor = state.unit === 'hour' ? (1 / 60) : 1;
@@ -435,7 +586,6 @@ function renderSyntheseView() {
         }
     });
 
-    // Remplissage du tableau récapitulatif
     const grandTotalMin = filtered.reduce((s, d) => s + d.durationMin, 0);
     const tbody = document.getElementById('syntheseSummaryTableBody');
     tbody.innerHTML = categories.map(cat => {
@@ -454,22 +604,17 @@ function renderSyntheseView() {
 }
 
 // =====================================================================
-// VUE 2 : PARETO DES ARRÊTS INTERNES (PARETO CAUSES DANS L'INFOBULLE)
+// VUE 2 : PARETO DES ARRÊTS INTERNES
 // =====================================================================
 function renderInternesView() {
     const pannesMachinesData = getFilteredStoppages().filter(d => isParetoMachineBreakdown(d.type));
     const totalPanneMin = pannesMachinesData.reduce((s, d) => s + d.durationMin, 0);
 
-    // Regroupement par machine
     const machineMap = {};
     pannesMachinesData.forEach(item => {
         const mName = normalizeMachineName(item.machine);
         if (!machineMap[mName]) {
-            machineMap[mName] = {
-                machine: mName,
-                totalMin: 0,
-                details: []
-            };
+            machineMap[mName] = { machine: mName, totalMin: 0, details: [] };
         }
         machineMap[mName].totalMin += item.durationMin;
         machineMap[mName].details.push(item);
@@ -499,7 +644,7 @@ function renderInternesView() {
     charts.pareto = new Chart(document.getElementById('paretoChart').getContext('2d'), {
         type: 'bar',
         data: {
-            labels: labels,
+            labels,
             datasets: [
                 {
                     type: 'line',
@@ -539,13 +684,9 @@ function renderInternesView() {
         options: {
             responsive: true,
             maintainAspectRatio: false,
-            interaction: {
-                mode: 'index',
-                intersect: false
-            },
+            interaction: { mode: 'index', intersect: false },
             plugins: {
                 legend: { position: 'top' },
-                // Infobulle au survol affichant le Pareto des causes d'arrêts de la machine survolée
                 tooltip: {
                     backgroundColor: '#061E3A',
                     titleFont: { family: 'Inter', size: 13, weight: 'bold' },
@@ -553,17 +694,14 @@ function renderInternesView() {
                     padding: 14,
                     cornerRadius: 12,
                     callbacks: {
-                        title: function(context) {
-                            const idx = context[0].dataIndex;
-                            const mObj = sortedMachines[idx];
+                        title(context) {
+                            const mObj = sortedMachines[context[0].dataIndex];
                             return mObj ? `${mObj.machine} — Total Pannes : ${formatDuration(mObj.totalMin, true)}` : '';
                         },
-                        afterBody: function(context) {
-                            const idx = context[0].dataIndex;
-                            const mObj = sortedMachines[idx];
+                        afterBody(context) {
+                            const mObj = sortedMachines[context[0].dataIndex];
                             if (!mObj || !mObj.details.length) return [];
 
-                            // Pareto des causes d'arrêts pour cette machine (trié par durée décroissante)
                             const causeTotals = {};
                             mObj.details.forEach(d => {
                                 const c = String(d.cause || 'Non spécifiée').trim() || 'Non spécifiée';
@@ -642,7 +780,7 @@ function renderInternesTable(dataList) {
 }
 
 // =====================================================================
-// VUE 3 : ARRÊTS HORS TIRAGE (AVEC LISTE DU JOUR AU SURVOL DES POINTS)
+// VUE 3 : ARRÊTS HORS TIRAGE
 // =====================================================================
 function renderHorsTirageView() {
     const htData = getFilteredStoppages().filter(d => d.type === 'Arrêt hors tirage');
@@ -700,10 +838,7 @@ function renderHorsTirageView() {
         options: {
             responsive: true,
             maintainAspectRatio: false,
-            interaction: {
-                mode: 'index',
-                intersect: false
-            },
+            interaction: { mode: 'index', intersect: false },
             plugins: {
                 tooltip: {
                     backgroundColor: '#061E3A',
@@ -712,14 +847,12 @@ function renderHorsTirageView() {
                     padding: 14,
                     cornerRadius: 12,
                     callbacks: {
-                        title: function(context) {
+                        title(context) {
                             const dateStr = context[0].label;
-                            const totDay = dateMap[dateStr] || 0;
-                            return `Date : ${dateStr} — Total : ${formatDuration(totDay, true)}`;
+                            return `Date : ${dateStr} — Total : ${formatDuration(dateMap[dateStr] || 0, true)}`;
                         },
-                        afterBody: function(context) {
-                            const dateStr = context[0].label;
-                            const events = dateDetailsMap[dateStr] || [];
+                        afterBody(context) {
+                            const events = dateDetailsMap[context[0].label] || [];
                             if (!events.length) return [];
                             const lines = ['', 'Liste des arrêts hors tirage du jour :'];
                             events.forEach(ev => {
@@ -908,17 +1041,17 @@ function loadModalValuesForMonth(monthKey) {
 
     const fmt = (val) => unit === 'hour' ? Number(((Number(val) || 0) * factor).toFixed(2)) : (Number(val) || 0);
 
-    document.getElementById('l1RepairTime').value = fmt(data.L1.repairTimeMin);
-    document.getElementById('l1Breakdowns').value = Number(data.L1.breakdowns) || 0;
-    document.getElementById('l1RunTime').value = fmt(data.L1.runTimeMin);
-    document.getElementById('l1Corrective').value = fmt(data.L1.correctiveMin);
-    document.getElementById('l1Preventive').value = fmt(data.L1.preventiveMin);
+    document.getElementById('l1RepairTime').value = fmt(data.L1?.repairTimeMin);
+    document.getElementById('l1Breakdowns').value = Number(data.L1?.breakdowns) || 0;
+    document.getElementById('l1RunTime').value = fmt(data.L1?.runTimeMin);
+    document.getElementById('l1Corrective').value = fmt(data.L1?.correctiveMin);
+    document.getElementById('l1Preventive').value = fmt(data.L1?.preventiveMin);
 
-    document.getElementById('l2RepairTime').value = fmt(data.L2.repairTimeMin);
-    document.getElementById('l2Breakdowns').value = Number(data.L2.breakdowns) || 0;
-    document.getElementById('l2RunTime').value = fmt(data.L2.runTimeMin);
-    document.getElementById('l2Corrective').value = fmt(data.L2.correctiveMin);
-    document.getElementById('l2Preventive').value = fmt(data.L2.preventiveMin);
+    document.getElementById('l2RepairTime').value = fmt(data.L2?.repairTimeMin);
+    document.getElementById('l2Breakdowns').value = Number(data.L2?.breakdowns) || 0;
+    document.getElementById('l2RunTime').value = fmt(data.L2?.runTimeMin);
+    document.getElementById('l2Corrective').value = fmt(data.L2?.correctiveMin);
+    document.getElementById('l2Preventive').value = fmt(data.L2?.preventiveMin);
 
     document.querySelectorAll('.modal-unit-text').forEach(el => {
         el.textContent = unit === 'hour' ? 'h' : 'min';
@@ -957,11 +1090,11 @@ function updateModalLiveCalculations() {
 }
 
 // =====================================================================
-// LECTURE ET IMPORT DU FICHIER EXCEL (.xlsx, .xls, .csv)
+// LECTURE ET IMPORT DU FICHIER EXCEL (PAR MOIS, SANS ÉCRASER LES AUTRES)
 // =====================================================================
 function handleExcelImport(file) {
     const reader = new FileReader();
-    reader.onload = function(e) {
+    reader.onload = async function(e) {
         try {
             const data = new Uint8Array(e.target.result);
             const workbook = XLSX.read(data, { type: 'array' });
@@ -974,7 +1107,7 @@ function handleExcelImport(file) {
                 return;
             }
 
-            const parsed = [];
+            const groupedByMonth = {};
             const detectedMonths = new Set();
 
             rows.forEach(row => {
@@ -1013,35 +1146,43 @@ function handleExcelImport(file) {
                 const cause = String(getCol('CAUSE_ARRET') || 'Non spécifiée').trim();
 
                 if (durationMin > 0) {
-                    parsed.push({ date: formattedDate, line, machine, durationMin, type, cause });
-                    if (formattedDate.length >= 7) {
-                        detectedMonths.add(formattedDate.slice(0, 7));
-                    }
+                    const monthKey = formattedDate.slice(0, 7) || '2026-12';
+                    if (!groupedByMonth[monthKey]) groupedByMonth[monthKey] = [];
+                    groupedByMonth[monthKey].push({ date: formattedDate, line, machine, durationMin, type, cause });
+                    detectedMonths.add(monthKey);
                 }
             });
 
-            if (parsed.length === 0) {
+            const monthKeys = Object.keys(groupedByMonth);
+            if (monthKeys.length === 0) {
                 showToast('Aucune donnée valide trouvée. Vérifiez les colonnes : DATE, LIGNE, MACHINE, DUREE_MIN, TYPE_ARRET, CAUSE_ARRET.');
                 return;
             }
 
-            state.stoppages = parsed;
-            if (detectedMonths.size > 0) {
-                const latest = Array.from(detectedMonths).sort().reverse()[0];
-                state.monthFilter = latest;
-                document.getElementById('filterMonth').value = latest;
+            let totalImported = 0;
+            for (const mKey of monthKeys) {
+                const items = groupedByMonth[mKey];
+                totalImported += items.length;
+                const label = `Fichier : ${file.name} (${items.length} lignes)`;
+                stoppagesByMonth[mKey] = items;
+                state.monthSourceLabels[mKey] = label;
+                await saveMonthStoppagesToFirebase(mKey, items, label);
             }
 
-            const sourceInfo = `Fichier : ${file.name} (${parsed.length} lignes)`;
-            document.getElementById('sidebarDataSourceInfo').textContent = sourceInfo;
+            rebuildStoppagesFromMonthsMap();
+            const latest = Array.from(detectedMonths).sort().reverse()[0];
+            state.monthFilter = latest;
+            document.getElementById('filterMonth').value = latest;
 
-            saveDataToStorage(sourceInfo);
+            const currentLabel = state.monthSourceLabels[latest] || `Fichier : ${file.name}`;
+            document.getElementById('sidebarDataSourceInfo').textContent = currentLabel;
+            saveLocalCache(currentLabel);
 
             refreshAllViews();
-            showToast(`Import réussi et enregistré : ${parsed.length} ligne(s) chargée(s).`);
+            showToast(`Import synchronisé sur Firebase : ${totalImported} ligne(s) sur ${monthKeys.length} mois.`);
         } catch (err) {
             console.error(err);
-            showToast('Erreur lors de la lecture du fichier Excel.');
+            showToast('Erreur lors de la lecture ou de la synchronisation Excel.');
         }
     };
     reader.readAsArrayBuffer(file);
@@ -1049,38 +1190,10 @@ function handleExcelImport(file) {
 
 function downloadExcelTemplate() {
     const templateRows = [
-        {
-            'DATE': '2026-12-02',
-            'LIGNE': 'Sidel',
-            'MACHINE': 'Souffleuse',
-            'DUREE_MIN': 45,
-            'TYPE_ARRET': 'Panne machine',
-            'CAUSE_ARRET': 'Défaut vérin four'
-        },
-        {
-            'DATE': '2026-12-02',
-            'LIGNE': 'Sidel',
-            'MACHINE': 'SB014',
-            'DUREE_MIN': 30,
-            'TYPE_ARRET': 'Panne machine',
-            'CAUSE_ARRET': 'Capteur moule'
-        },
-        {
-            'DATE': '2026-12-02',
-            'LIGNE': 'Sidel',
-            'MACHINE': 'ETIQUITEUSE',
-            'DUREE_MIN': 20,
-            'TYPE_ARRET': 'Panne machine',
-            'CAUSE_ARRET': 'Défaut rouleau colle'
-        },
-        {
-            'DATE': '2026-12-03',
-            'LIGNE': 'KHS',
-            'MACHINE': 'Soutireuse',
-            'DUREE_MIN': 90,
-            'TYPE_ARRET': 'Arrêt planifié',
-            'CAUSE_ARRET': 'Nettoyage CIP'
-        }
+        { DATE: '2026-12-02', LIGNE: 'Sidel', MACHINE: 'Souffleuse', DUREE_MIN: 45, TYPE_ARRET: 'Panne machine', CAUSE_ARRET: 'Défaut vérin four' },
+        { DATE: '2026-12-02', LIGNE: 'Sidel', MACHINE: 'SB014', DUREE_MIN: 30, TYPE_ARRET: 'Panne machine', CAUSE_ARRET: 'Capteur moule' },
+        { DATE: '2026-12-02', LIGNE: 'Sidel', MACHINE: 'ETIQUITEUSE', DUREE_MIN: 20, TYPE_ARRET: 'Panne machine', CAUSE_ARRET: 'Défaut rouleau colle' },
+        { DATE: '2026-12-03', LIGNE: 'KHS', MACHINE: 'Soutireuse', DUREE_MIN: 90, TYPE_ARRET: 'Arrêt planifié', CAUSE_ARRET: 'Nettoyage CIP' }
     ];
 
     const ws = XLSX.utils.json_to_sheet(templateRows);
@@ -1090,9 +1203,17 @@ function downloadExcelTemplate() {
     showToast('Modèle Excel téléchargé.');
 }
 
-function clearAllData() {
+async function clearAllData() {
+    try {
+        await remove(ref(db, DB_PATHS.MONTHS));
+    } catch (err) {
+        console.error('Erreur suppression Firebase :', err);
+    }
+
     state.stoppages = [];
+    stoppagesByMonth = {};
     state.monthlyKpis = {};
+    state.monthSourceLabels = {};
     state.dateFrom = '';
     state.dateTo = '';
     document.getElementById('filterDateFrom').value = '';
@@ -1104,14 +1225,15 @@ function clearAllData() {
     localStorage.removeItem(STORAGE_KEYS.SOURCE_LABEL);
 
     refreshAllViews();
-    showToast('Toutes les données et sauvegardes ont été vidées.');
+    showToast('Toutes les données partagées ont été vidées.');
 }
 
 // =====================================================================
 // DÉMARRAGE DE L'APPLICATION AU CHARGEMENT DE LA PAGE
 // =====================================================================
 document.addEventListener('DOMContentLoaded', () => {
-    loadDataFromStorage();
+    loadLocalCache();
+    startFirebaseSync();
 
     document.querySelectorAll('.sidebar-link').forEach(btn => {
         btn.addEventListener('click', () => switchView(btn.dataset.view));
@@ -1192,40 +1314,46 @@ document.addEventListener('DOMContentLoaded', () => {
         input.addEventListener('input', updateModalLiveCalculations);
     });
 
-    document.getElementById('saveKpisBtn').addEventListener('click', () => {
+    document.getElementById('saveKpisBtn').addEventListener('click', async () => {
         const selectedMonth = document.getElementById('modalMonthSelect').value;
         const unit = document.getElementById('modalInputUnit').value;
         const toMin = (val) => unit === 'hour' ? (Number(val) || 0) * 60 : (Number(val) || 0);
 
-        state.monthlyKpis[selectedMonth] = {
-            L1: {
-                repairTimeMin: toMin(document.getElementById('l1RepairTime').value),
-                breakdowns: Number(document.getElementById('l1Breakdowns').value) || 0,
-                runTimeMin: toMin(document.getElementById('l1RunTime').value),
-                correctiveMin: toMin(document.getElementById('l1Corrective').value),
-                preventiveMin: toMin(document.getElementById('l1Preventive').value),
-                _saved: true
-            },
-            L2: {
-                repairTimeMin: toMin(document.getElementById('l2RepairTime').value),
-                breakdowns: Number(document.getElementById('l2Breakdowns').value) || 0,
-                runTimeMin: toMin(document.getElementById('l2RunTime').value),
-                correctiveMin: toMin(document.getElementById('l2Corrective').value),
-                preventiveMin: toMin(document.getElementById('l2Preventive').value),
-                _saved: true
-            }
+        const l1Payload = {
+            repairTimeMin: toMin(document.getElementById('l1RepairTime').value),
+            breakdowns: Number(document.getElementById('l1Breakdowns').value) || 0,
+            runTimeMin: toMin(document.getElementById('l1RunTime').value),
+            correctiveMin: toMin(document.getElementById('l1Corrective').value),
+            preventiveMin: toMin(document.getElementById('l1Preventive').value),
+            _saved: true
         };
 
-        saveDataToStorage();
+        const l2Payload = {
+            repairTimeMin: toMin(document.getElementById('l2RepairTime').value),
+            breakdowns: Number(document.getElementById('l2Breakdowns').value) || 0,
+            runTimeMin: toMin(document.getElementById('l2RunTime').value),
+            correctiveMin: toMin(document.getElementById('l2Corrective').value),
+            preventiveMin: toMin(document.getElementById('l2Preventive').value),
+            _saved: true
+        };
 
-        state.monthFilter = selectedMonth;
-        document.getElementById('filterMonth').value = selectedMonth;
+        try {
+            await Promise.all([
+                saveLineKpiToFirebase(selectedMonth, 'L1', l1Payload),
+                saveLineKpiToFirebase(selectedMonth, 'L2', l2Payload)
+            ]);
 
-        const modalInstance = bootstrap.Modal.getInstance(document.getElementById('kpiModal'));
-        if (modalInstance) modalInstance.hide();
+            state.monthFilter = selectedMonth;
+            document.getElementById('filterMonth').value = selectedMonth;
 
-        refreshAllViews();
-        showToast(`KPIs enregistrés et sauvegardés pour ${selectedMonth}.`);
+            const modalInstance = bootstrap.Modal.getInstance(document.getElementById('kpiModal'));
+            if (modalInstance) modalInstance.hide();
+
+            showToast(`KPIs partagés et enregistrés pour ${selectedMonth}.`);
+        } catch (err) {
+            console.error(err);
+            showToast('Erreur lors de l\'enregistrement sur Firebase.');
+        }
     });
 
     document.getElementById('triggerExcelBtn').addEventListener('click', () => {
