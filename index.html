@@ -24,7 +24,8 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-    <script src="index.js"></script>
+
+    <!-- Feuille de style principale -->
     <link rel="stylesheet" href="index.css">
 </head>
 <body>
@@ -38,7 +39,7 @@
                 <div style="font-size: 0.72rem; color: #BCCCDC;">Maintenance Industrielle</div>
             </div>
         </div>
-        <button class="btn btn-outline-light btn-sm rounded-3" id="mobileMenuBtn">
+        <button type="button" class="btn btn-outline-light btn-sm rounded-3" id="mobileMenuBtn" aria-label="Ouvrir le menu">
             <i class="bi bi-list fs-4"></i>
         </button>
     </div>
@@ -62,22 +63,22 @@
             <div class="nav-section-label">Navigation & Analyses</div>
 
             <!-- Chaque bouton possède un attribut data-view qui indique quelle page afficher -->
-            <button class="sidebar-link active" data-view="synthese">
+            <button type="button" class="sidebar-link active" data-view="synthese">
                 <i class="bi bi-grid-1x2-fill"></i>
                 <span>Synthèse & KPI</span>
             </button>
 
-            <button class="sidebar-link" data-view="internes">
+            <button type="button" class="sidebar-link" data-view="internes">
                 <i class="bi bi-bar-chart-line-fill"></i>
                 <span>Arrêts Internes (Pareto)</span>
             </button>
 
-            <button class="sidebar-link" data-view="hors-tirage">
+            <button type="button" class="sidebar-link" data-view="hors-tirage">
                 <i class="bi bi-graph-up-arrow"></i>
                 <span>Arrêts Hors Tirage</span>
             </button>
 
-            <button class="sidebar-link" data-view="planifies">
+            <button type="button" class="sidebar-link" data-view="planifies">
                 <i class="bi bi-calendar2-check-fill"></i>
                 <span>Arrêts Planifiés</span>
             </button>
@@ -86,7 +87,7 @@
             <div class="mt-4 px-3 py-3 rounded-4" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);">
                 <div class="d-flex align-items-center gap-2 mb-1">
                     <i class="bi bi-database-check" style="color: var(--emerald-green);"></i>
-                    <span class="fw-semibold" style="font-size: 0.8rem;">Source Active</span>
+                    <span class="fw-semibold" style="font-size: 0.8rem;">Source Active (Partagée)</span>
                 </div>
                 <div id="sidebarDataSourceInfo" style="font-size: 0.75rem; color: #B6CAE8;">
                     Aucune donnée chargée (0 enregistrement)
@@ -109,12 +110,12 @@
                 <span>Injecter fichier Excel</span>
             </button>
 
-            <!-- Liens pour télécharger un exemple Excel ou réinitialiser la sauvegarde -->
+            <!-- Liens pour télécharger un exemple Excel ou réinitialiser la sauvegarde partagée -->
             <div class="d-flex justify-content-between px-1 pt-1">
-                <a class="btn-template-link" id="downloadTemplateBtn">
+                <a class="btn-template-link" id="downloadTemplateBtn" role="button">
                     <i class="bi bi-download me-1"></i>Modèle Excel
                 </a>
-                <a class="btn-template-link" id="clearAllDataBtn" style="color: #FCA5A5;">
+                <a class="btn-template-link" id="clearAllDataBtn" role="button" style="color: #FCA5A5;">
                     <i class="bi bi-trash3 me-1"></i>Vider données
                 </a>
             </div>
@@ -143,7 +144,7 @@
                         <span id="activePeriodBadge">Période : Décembre 2026</span>
                     </div>
                     <div style="font-size: 0.78rem; color: #D2E4FA;">
-                        <span id="recordCountBadge">0 enregistrements analysés</span>
+                        <span id="recordCountBadge">0 enregistrement(s) analysé(s)</span>
                     </div>
                 </div>
             </div>
@@ -217,7 +218,6 @@
              VUE 1 : SYNTHÈSE & KPI (4 CARTES KPI)
              ================================================================= -->
         <div id="view-synthese" class="dashboard-view">
-            <!-- Rangée des 4 cartes KPI -->
             <div class="row g-3 mb-4" id="kpiCardsRow">
                 <!-- KPI 1 : MTTR -->
                 <div class="col-sm-6 col-xl-3">
@@ -379,7 +379,6 @@
                 </div>
             </div>
 
-            <!-- Graphique Pareto des Machines (Pareto des causes dans l'infobulle au survol) -->
             <div class="dashboard-card mb-4">
                 <div class="card-royal-banner">
                     <div>
@@ -395,7 +394,6 @@
                 </div>
             </div>
 
-            <!-- Tableau détaillé des pannes machines -->
             <div class="dashboard-card">
                 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
                     <div>
@@ -581,7 +579,7 @@
     </main>
 
     <!-- =====================================================================
-         FENÊTRE MODALE : CALCULER LES KPIs ET SAISIR (AVEC SAUVEGARDE AUTO)
+         FENÊTRE MODALE : CALCULER LES KPIs ET SAISIR (SYNCHRO PARTAGÉE)
          ===================================================================== -->
     <div class="modal fade" id="kpiModal" tabindex="-1" aria-labelledby="kpiModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
@@ -592,14 +590,13 @@
                             <i class="bi bi-calculator-fill me-2"></i>Calcul et Saisie Mensuelle des KPIs Maintenance
                         </h5>
                         <div class="small" style="color: var(--light-blue);">
-                            Vos saisies sont conservées automatiquement dans le navigateur après avoir cliqué sur Enregistrer
+                            Vos saisies sont synchronisées en temps réel sur Firebase pour toute l'équipe (avec cache local de secours)
                         </div>
                     </div>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fermer"></button>
                 </div>
 
                 <div class="modal-body p-4">
-                    <!-- Sélection du mois et de l'unité dans la fenêtre de saisie -->
                     <div class="row g-3 align-items-end mb-4 p-3 rounded-4" style="background-color: var(--light-blue);">
                         <div class="col-md-6">
                             <label for="modalMonthSelect" class="form-label fw-bold mb-1" style="color: var(--navy-deep);">
@@ -644,28 +641,27 @@
 
                                 <div class="row g-2">
                                     <div class="col-sm-6">
-                                        <label class="form-label small fw-semibold mb-1">Temps total de réparation (<span class="modal-unit-text">min</span>)</label>
+                                        <label for="l1RepairTime" class="form-label small fw-semibold mb-1">Temps total de réparation (<span class="modal-unit-text">min</span>)</label>
                                         <input type="number" step="any" min="0" class="form-control kpi-input" id="l1RepairTime" placeholder="0">
                                     </div>
                                     <div class="col-sm-6">
-                                        <label class="form-label small fw-semibold mb-1">Nombre de panne</label>
+                                        <label for="l1Breakdowns" class="form-label small fw-semibold mb-1">Nombre de panne</label>
                                         <input type="number" step="1" min="0" class="form-control kpi-input" id="l1Breakdowns" placeholder="0">
                                     </div>
                                     <div class="col-sm-12">
-                                        <label class="form-label small fw-semibold mb-1">Temps de fonctionnement (<span class="modal-unit-text">min</span>)</label>
+                                        <label for="l1RunTime" class="form-label small fw-semibold mb-1">Temps de fonctionnement (<span class="modal-unit-text">min</span>)</label>
                                         <input type="number" step="any" min="0" class="form-control kpi-input" id="l1RunTime" placeholder="0">
                                     </div>
                                     <div class="col-sm-6">
-                                        <label class="form-label small fw-semibold mb-1">Temps correctif (<span class="modal-unit-text">min</span>)</label>
+                                        <label for="l1Corrective" class="form-label small fw-semibold mb-1">Temps correctif (<span class="modal-unit-text">min</span>)</label>
                                         <input type="number" step="any" min="0" class="form-control kpi-input" id="l1Corrective" placeholder="0">
                                     </div>
                                     <div class="col-sm-6">
-                                        <label class="form-label small fw-semibold mb-1">Temps préventifs (<span class="modal-unit-text">min</span>)</label>
+                                        <label for="l1Preventive" class="form-label small fw-semibold mb-1">Temps préventifs (<span class="modal-unit-text">min</span>)</label>
                                         <input type="number" step="any" min="0" class="form-control kpi-input" id="l1Preventive" placeholder="0">
                                     </div>
                                 </div>
 
-                                <!-- Aperçu des calculs en direct pour Ligne 1 (4 KPIs) -->
                                 <div class="calc-preview-grid">
                                     <div class="calc-preview-item"><span>MTTR</span><strong id="prevL1Mttr">0.00 min</strong></div>
                                     <div class="calc-preview-item"><span>MTBF</span><strong id="prevL1Mtbf">0.00 min</strong></div>
@@ -687,28 +683,27 @@
 
                                 <div class="row g-2">
                                     <div class="col-sm-6">
-                                        <label class="form-label small fw-semibold mb-1">Temps total de réparation (<span class="modal-unit-text">min</span>)</label>
+                                        <label for="l2RepairTime" class="form-label small fw-semibold mb-1">Temps total de réparation (<span class="modal-unit-text">min</span>)</label>
                                         <input type="number" step="any" min="0" class="form-control kpi-input" id="l2RepairTime" placeholder="0">
                                     </div>
                                     <div class="col-sm-6">
-                                        <label class="form-label small fw-semibold mb-1">Nombre de panne</label>
+                                        <label for="l2Breakdowns" class="form-label small fw-semibold mb-1">Nombre de panne</label>
                                         <input type="number" step="1" min="0" class="form-control kpi-input" id="l2Breakdowns" placeholder="0">
                                     </div>
                                     <div class="col-sm-12">
-                                        <label class="form-label small fw-semibold mb-1">Temps de fonctionnement (<span class="modal-unit-text">min</span>)</label>
+                                        <label for="l2RunTime" class="form-label small fw-semibold mb-1">Temps de fonctionnement (<span class="modal-unit-text">min</span>)</label>
                                         <input type="number" step="any" min="0" class="form-control kpi-input" id="l2RunTime" placeholder="0">
                                     </div>
                                     <div class="col-sm-6">
-                                        <label class="form-label small fw-semibold mb-1">Temps correctif (<span class="modal-unit-text">min</span>)</label>
+                                        <label for="l2Corrective" class="form-label small fw-semibold mb-1">Temps correctif (<span class="modal-unit-text">min</span>)</label>
                                         <input type="number" step="any" min="0" class="form-control kpi-input" id="l2Corrective" placeholder="0">
                                     </div>
                                     <div class="col-sm-6">
-                                        <label class="form-label small fw-semibold mb-1">Temps préventifs (<span class="modal-unit-text">min</span>)</label>
+                                        <label for="l2Preventive" class="form-label small fw-semibold mb-1">Temps préventifs (<span class="modal-unit-text">min</span>)</label>
                                         <input type="number" step="any" min="0" class="form-control kpi-input" id="l2Preventive" placeholder="0">
                                     </div>
                                 </div>
 
-                                <!-- Aperçu des calculs en direct pour Ligne 2 (4 KPIs) -->
                                 <div class="calc-preview-grid">
                                     <div class="calc-preview-item"><span>MTTR</span><strong id="prevL2Mttr">0.00 min</strong></div>
                                     <div class="calc-preview-item"><span>MTBF</span><strong id="prevL2Mtbf">0.00 min</strong></div>
@@ -742,7 +737,8 @@
         </div>
     </div>
 
-    <!-- Script Bootstrap (nécessaire pour ouvrir/fermer la fenêtre modale et les notifications) -->
+    <!-- Script Bootstrap + cerveau applicatif en module ES (requis pour Firebase) -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script type="module" src="./index.js"></script>
 </body>
 </html>
