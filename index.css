@@ -208,65 +208,105 @@ body {
 }
 
 .hero-banner {
-    background:
-        linear-gradient(
-            90deg,
-            #072242 0%,
-            #0b315e 44%,
-            rgba(11, 49, 94, 0.35) 58%,
-            rgba(11, 49, 94, 0.18) 72%,
-            rgba(7, 34, 66, 0.72) 100%
-        ),
-        url("./hero-bg.png");
-    background-size: 165% auto;
-    background-position: 62% 34%;
-    background-repeat: no-repeat;
-    color: var(--white);
-    border-radius: 16px;
-    padding: 1.65rem 2rem;
-    margin-bottom: 1.25rem;
-    box-shadow: 0 8px 24px rgba(7, 34, 66, 0.18);
     position: relative;
     overflow: hidden;
+    min-height: 310px;
+    padding: 2.25rem 2.5rem;
+    margin-bottom: 1.5rem;
+    border-radius: 18px;
+    color: var(--white, #FFFFFF);
+    display: flex;
+    align-items: center;
+    background: linear-gradient(95deg, #072242 0%, #072242 46%, #0B315E 74%, #10427C 100%);
+    box-shadow: 0 10px 28px rgba(7, 34, 66, 0.22);
 }
 
-/* Effet lumineux décoratif dans le coin droit de la bannière */
+/* Visuel élargi sur la partie droite-centrale, fondu sans bordure dure */
 .hero-banner::after {
     content: "";
     position: absolute;
-    right: -35px;
-    top: -35px;
-    width: 230px;
-    height: 230px;
-    border-radius: 50%;
-    background: radial-gradient(circle, rgba(30, 136, 229, 0.28) 0%, rgba(255, 255, 255, 0) 70%);
+    top: -6px;
+    right: clamp(160px, 18vw, 270px);
+    bottom: -6px;
+    width: clamp(360px, 40vw, 560px);
+    background: url("./Designer\ \(8\).png") no-repeat center center / contain;
+    opacity: 0.96;
+    mix-blend-mode: lighten;
+    -webkit-mask-image: linear-gradient(
+        90deg,
+        rgba(0, 0, 0, 0) 0%,
+        rgba(0, 0, 0, 0.55) 16%,
+        #000000 45%,
+        #000000 84%,
+        rgba(0, 0, 0, 0) 100%
+    );
+    mask-image: linear-gradient(
+        90deg,
+        rgba(0, 0, 0, 0) 0%,
+        rgba(0, 0, 0, 0.55) 16%,
+        #000000 45%,
+        #000000 84%,
+        rgba(0, 0, 0, 0) 100%
+    );
     pointer-events: none;
+    z-index: 0;
+}
+
+/* Garde le titre, les badges et le bloc période nets au premier plan */
+.hero-banner > * {
+    position: relative;
+    z-index: 1;
+    width: 100%;
 }
 
 .hero-title {
-    font-size: 1.6rem;
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 2.1rem;
     font-weight: 800;
+    line-height: 1.18;
     letter-spacing: -0.02em;
-    margin-bottom: 0.3rem;
+    margin-bottom: 0.55rem;
 }
 
 .hero-subtitle {
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 0.98rem;
+    line-height: 1.5;
     color: #D2E4FA;
-    font-size: 0.92rem;
+    max-width: 48ch;
     margin-bottom: 0;
 }
 
 .hero-status-pill {
-    background-color: rgba(255, 255, 255, 0.14);
-    border: 1px solid rgba(255, 255, 255, 0.24);
-    border-radius: 999px;
-    padding: 0.45rem 1rem;
-    font-size: 0.82rem;
-    color: var(--white);
     display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
-    backdrop-filter: blur(4px);
+    gap: 8px;
+    padding: 0.5rem 1.05rem;
+    border-radius: 999px;
+    background: rgba(7, 34, 66, 0.82);
+    border: 1px solid rgba(210, 228, 250, 0.28);
+    backdrop-filter: blur(6px);
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: #FFFFFF;
+}
+
+/* Tablette & mobile */
+@media (max-width: 991.98px) {
+    .hero-banner {
+        min-height: 250px;
+        padding: 1.6rem 1.4rem;
+    }
+
+    .hero-title {
+        font-size: 1.55rem;
+    }
+
+    .hero-banner::after {
+        right: 12px;
+        width: 220px;
+        opacity: 0.32;
+    }
 }
 
 /* =====================================================================
