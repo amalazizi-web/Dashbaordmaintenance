@@ -229,29 +229,17 @@ body {
     right: clamp(160px, 18vw, 270px);
     bottom: -6px;
     width: clamp(360px, 40vw, 560px);
-   background: url("./Designer-_8_.jpeg") no-repeat center center / contain;
-    opacity: 0.96;
+    background-image: url("./Designer-_8_.jpeg");
+    background-repeat: no-repeat;
+    background-position: center center;
+    background-size: contain;
+    opacity: 0.92;
     mix-blend-mode: lighten;
-    -webkit-mask-image: linear-gradient(
-        90deg,
-        rgba(0, 0, 0, 0) 0%,
-        rgba(0, 0, 0, 0.55) 16%,
-        #000000 45%,
-        #000000 84%,
-        rgba(0, 0, 0, 0) 100%
-    );
-    mask-image: linear-gradient(
-        90deg,
-        rgba(0, 0, 0, 0) 0%,
-        rgba(0, 0, 0, 0.55) 16%,
-        #000000 45%,
-        #000000 84%,
-        rgba(0, 0, 0, 0) 100%
-    );
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.6) 20%, #000 50%, rgba(0,0,0,0.6) 85%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.6) 20%, #000 50%, rgba(0,0,0,0.6) 85%, transparent 100%);
     pointer-events: none;
     z-index: 0;
 }
-
 /* Garde le titre, les badges et le bloc période nets au premier plan */
 .hero-banner > * {
     position: relative;
