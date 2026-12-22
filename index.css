@@ -229,7 +229,7 @@ body {
     right: clamp(160px, 18vw, 270px);
     bottom: -6px;
     width: clamp(360px, 40vw, 560px);
-    background: url("./Designer\ \(8\).png") no-repeat center center / contain;
+   background: url("./Designer-_8_.jpeg") no-repeat center center / contain;
     opacity: 0.96;
     mix-blend-mode: lighten;
     -webkit-mask-image: linear-gradient(
