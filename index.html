@@ -1,36 +1,25 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-    <!-- Encodage des caractères (permet d'afficher correctement les accents français) -->
     <meta charset="UTF-8">
-    <!-- Adaptation automatique de l'affichage sur ordinateur, tablette et téléphone -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <!-- Titre affiché dans l'onglet du navigateur -->
     <title>SAFIA KSIBA — Dashboard Maintenance & KPIs Industriels</title>
 
-    <!-- Importation de la police moderne "Inter" depuis Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-    <!-- Importation de Bootstrap 5 (mise en page, grille, boutons, modales) et des icônes -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
 
-    <!-- Importation des bibliothèques JavaScript externes :
-         1. Chart.js : pour dessiner les graphiques (barres, courbes, camemberts, Pareto)
-         2. ChartDataLabels : pour afficher les chiffres directement au-dessus des barres
-         3. XLSX (SheetJS) : pour lire et générer de vrais fichiers Excel (.xlsx) -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
-    <!-- Feuille de style principale -->
     <link rel="stylesheet" href="index.css">
 </head>
 <body>
 
-    <!-- Barre supérieure affichée uniquement sur téléphone/tablette -->
     <div class="mobile-topbar">
         <div class="d-flex align-items-center gap-2">
             <div class="brand-badge" style="width: 36px; height: 36px; font-size: 1rem;">SK</div>
@@ -44,11 +33,10 @@
         </button>
     </div>
 
-    <!-- Fond sombre derrière le menu mobile -->
     <div class="sidebar-overlay" id="sidebarOverlay"></div>
 
     <!-- =====================================================================
-         MENU LATÉRAL GAUCHE (NAVIGATION ENTRE LES 4 ONGLETS)
+         MENU LATÉRAL GAUCHE
          ===================================================================== -->
     <aside class="sidebar" id="sidebar">
         <div class="sidebar-header">
@@ -62,10 +50,14 @@
         <nav class="sidebar-nav">
             <div class="nav-section-label">Navigation & Analyses</div>
 
-            <!-- Chaque bouton possède un attribut data-view qui indique quelle page afficher -->
             <button type="button" class="sidebar-link active" data-view="synthese">
                 <i class="bi bi-grid-1x2-fill"></i>
                 <span>Synthèse & KPI</span>
+            </button>
+
+            <button type="button" class="sidebar-link" data-view="gmao">
+                <i class="bi bi-clipboard2-plus-fill"></i>
+                <span>Saisie GMAO (Arrêts)</span>
             </button>
 
             <button type="button" class="sidebar-link" data-view="internes">
@@ -83,7 +75,6 @@
                 <span>Arrêts Planifiés</span>
             </button>
 
-            <!-- Encadré affichant le statut de la source de données active -->
             <div class="mt-4 px-3 py-3 rounded-4" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);">
                 <div class="d-flex align-items-center gap-2 mb-1">
                     <i class="bi bi-database-check" style="color: var(--emerald-green);"></i>
@@ -95,22 +86,18 @@
             </div>
         </nav>
 
-        <!-- Boutons d'action en bas du menu gauche -->
         <div class="sidebar-footer">
-            <!-- Ouvre la fenêtre modale de calcul et saisie des KPIs -->
             <button type="button" class="btn-kpi-action" data-bs-toggle="modal" data-bs-target="#kpiModal" id="openKpiModalBtn">
                 <i class="bi bi-calculator-fill"></i>
                 <span>Calculer les KPIs et saisir</span>
             </button>
 
-            <!-- Champ fichier caché déclenché par le bouton vert ci-dessous -->
             <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" class="d-none">
             <button type="button" class="btn-excel-action" id="triggerExcelBtn">
                 <i class="bi bi-file-earmark-excel-fill"></i>
                 <span>Injecter fichier Excel</span>
             </button>
 
-            <!-- Liens pour télécharger un exemple Excel ou réinitialiser la sauvegarde partagée -->
             <div class="d-flex justify-content-between px-1 pt-1">
                 <a class="btn-template-link" id="downloadTemplateBtn" role="button">
                     <i class="bi bi-download me-1"></i>Modèle Excel
@@ -127,7 +114,6 @@
          ===================================================================== -->
     <main class="main-wrapper">
 
-        <!-- Bannière d'en-tête bleu marine avec arrière-plan Safia -->
         <section class="hero-banner">
             <div class="row align-items-center g-3">
                 <div class="col-lg-8">
@@ -150,10 +136,9 @@
             </div>
         </section>
 
-        <!-- Barre de filtres commune à toutes les vues -->
+        <!-- Barre de filtres -->
         <section class="filter-bar">
             <div class="row g-3 align-items-end">
-                <!-- Filtre 1 : Choix de la ligne de production -->
                 <div class="col-md-6 col-lg-3">
                     <label for="filterLine" class="filter-label"><i class="bi bi-diagram-3 me-1"></i>Ligne de production</label>
                     <select id="filterLine" class="form-select">
@@ -163,39 +148,51 @@
                     </select>
                 </div>
 
-                <!-- Filtre 2 : Choix du mois -->
                 <div class="col-md-6 col-lg-2">
                     <label for="filterMonth" class="filter-label"><i class="bi bi-calendar-month me-1"></i>Mois</label>
                     <select id="filterMonth" class="form-select">
                         <option value="ALL">Tous les mois</option>
-                        <option value="2026-01">Janvier 2026</option>
-                        <option value="2026-02">Février 2026</option>
-                        <option value="2026-03">Mars 2026</option>
-                        <option value="2026-04">Avril 2026</option>
-                        <option value="2026-05">Mai 2026</option>
-                        <option value="2026-06">Juin 2026</option>
-                        <option value="2026-07">Juillet 2026</option>
-                        <option value="2026-08">Août 2026</option>
-                        <option value="2026-09">Septembre 2026</option>
-                        <option value="2026-10">Octobre 2026</option>
-                        <option value="2026-11">Novembre 2026</option>
-                        <option value="2026-12" selected>Décembre 2026</option>
+                        <optgroup label="2026">
+                            <option value="2026-01">Janvier 2026</option>
+                            <option value="2026-02">Février 2026</option>
+                            <option value="2026-03">Mars 2026</option>
+                            <option value="2026-04">Avril 2026</option>
+                            <option value="2026-05">Mai 2026</option>
+                            <option value="2026-06">Juin 2026</option>
+                            <option value="2026-07">Juillet 2026</option>
+                            <option value="2026-08">Août 2026</option>
+                            <option value="2026-09">Septembre 2026</option>
+                            <option value="2026-10">Octobre 2026</option>
+                            <option value="2026-11">Novembre 2026</option>
+                            <option value="2026-12" selected>Décembre 2026</option>
+                        </optgroup>
+                        <optgroup label="2027">
+                            <option value="2027-01">Janvier 2027</option>
+                            <option value="2027-02">Février 2027</option>
+                            <option value="2027-03">Mars 2027</option>
+                            <option value="2027-04">Avril 2027</option>
+                            <option value="2027-05">Mai 2027</option>
+                            <option value="2027-06">Juin 2027</option>
+                            <option value="2027-07">Juillet 2027</option>
+                            <option value="2027-08">Août 2027</option>
+                            <option value="2027-09">Septembre 2027</option>
+                            <option value="2027-10">Octobre 2027</option>
+                            <option value="2027-11">Novembre 2027</option>
+                            <option value="2027-12">Décembre 2027</option>
+                        </optgroup>
                     </select>
                 </div>
 
-                <!-- Filtre 3 : Date de début -->
                 <div class="col-md-4 col-lg-2">
                     <label for="filterDateFrom" class="filter-label"><i class="bi bi-calendar-range me-1"></i>Calendrier : Du</label>
                     <input type="date" id="filterDateFrom" class="form-control">
                 </div>
 
-                <!-- Filtre 4 : Date de fin -->
                 <div class="col-md-4 col-lg-2">
                     <label for="filterDateTo" class="filter-label">Au</label>
                     <input type="date" id="filterDateTo" class="form-control">
                 </div>
 
-                <!-- Filtre 5 : Bascule Minutes / Heures + bouton reset -->
                 <div class="col-md-4 col-lg-3">
                     <label class="filter-label"><i class="bi bi-clock me-1"></i>Unité de temps & Actions</label>
                     <div class="d-flex gap-2">
@@ -215,11 +212,10 @@
         </section>
 
         <!-- =================================================================
-             VUE 1 : SYNTHÈSE & KPI (4 CARTES KPI)
+             VUE 1 : SYNTHÈSE & KPI
              ================================================================= -->
         <div id="view-synthese" class="dashboard-view">
-            <div class="row g-3 mb-4" id="kpiCardsRow">
-                <!-- KPI 1 : MTTR -->
+            <div class="row g-3 mb-3" id="kpiCardsRow">
                 <div class="col-sm-6 col-xl-3">
                     <div class="kpi-card" id="cardMttr">
                         <div class="d-flex justify-content-between align-items-start">
@@ -235,7 +231,6 @@
                     </div>
                 </div>
 
-                <!-- KPI 2 : MTBF -->
                 <div class="col-sm-6 col-xl-3">
                     <div class="kpi-card kpi-positive" id="cardMtbf">
                         <div class="d-flex justify-content-between align-items-start">
@@ -251,7 +246,6 @@
                     </div>
                 </div>
 
-                <!-- KPI 3 : Disponibilité machine -->
                 <div class="col-sm-6 col-xl-3">
                     <div class="kpi-card kpi-purple" id="cardAvailability">
                         <div class="d-flex justify-content-between align-items-start">
@@ -267,7 +261,6 @@
                     </div>
                 </div>
 
-                <!-- KPI 4 : Taux de maintenance corrective -->
                 <div class="col-sm-6 col-xl-3">
                     <div class="kpi-card kpi-warning" id="cardCorrective">
                         <div class="d-flex justify-content-between align-items-start">
@@ -284,7 +277,53 @@
                 </div>
             </div>
 
-            <!-- Graphiques de synthèse -->
+            <div class="row g-3 mb-4">
+                <div class="col-md-4">
+                    <div class="kpi-card kpi-cyan" id="cardProdHours">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <span class="kpi-title">Heures de Production</span>
+                            <span class="badge rounded-pill" style="background: rgba(8,145,178,0.14); color: #0E7490;">Exploitation</span>
+                        </div>
+                        <div class="kpi-value" id="kpiProdHoursVal" style="color: #0E7490;">0.00 h</div>
+                        <div class="kpi-formula">Cumul temps de fonctionnement</div>
+                        <div class="kpi-sub-split">
+                            <span><strong>L1 :</strong> <span id="kpiProdHoursL1">0.00 h</span></span>
+                            <span><strong>L2 :</strong> <span id="kpiProdHoursL2">0.00 h</span></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="kpi-card kpi-positive" id="cardClosedCount">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <span class="kpi-title">Nb Interventions Clôturées</span>
+                            <span class="badge rounded-pill" style="background: rgba(22,163,74,0.14); color: var(--emerald-green);">Statut : Clôturé</span>
+                        </div>
+                        <div class="kpi-value" id="kpiClosedCountVal" style="color: var(--emerald-green);">0</div>
+                        <div class="kpi-formula">Toutes interventions clôturées</div>
+                        <div class="kpi-sub-split">
+                            <span><strong>L1 :</strong> <span id="kpiClosedCountL1">0</span></span>
+                            <span><strong>L2 :</strong> <span id="kpiClosedCountL2">0</span></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="kpi-card kpi-slate" id="cardTotalRepairDur">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <span class="kpi-title">Durée Totale de Réparation</span>
+                            <span class="badge rounded-pill" style="background: rgba(22,119,255,0.14); color: var(--electric-blue);">Statut : Clôturé</span>
+                        </div>
+                        <div class="kpi-value" id="kpiTotalRepairDurVal" style="color: var(--electric-blue);">0 min</div>
+                        <div class="kpi-formula">Somme durées arrêts clôturés</div>
+                        <div class="kpi-sub-split">
+                            <span><strong>L1 :</strong> <span id="kpiTotalRepairDurL1">0 min</span></span>
+                            <span><strong>L2 :</strong> <span id="kpiTotalRepairDurL2">0 min</span></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <div class="row g-3 mb-4">
                 <div class="col-lg-7">
                     <div class="dashboard-card">
@@ -316,12 +355,10 @@
                 </div>
             </div>
 
-            <!-- Tableau récapitulatif par typologie -->
             <div class="dashboard-card">
                 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
                     <div>
-                        <h2 class="section-heading">Tableau Synthétique par Typologie d'Arrêt (dont Arrêts Planifiés)</h2>
-                        <p class="section-sub mb-0">Consolidation des durées et occurrences pour la période sélectionnée</p>
+                        <h2 class="section-heading">Tableau Synthétique par Typologie d'Arrêt</h2>
                     </div>
                 </div>
                 <div class="table-responsive">
@@ -341,18 +378,194 @@
         </div>
 
         <!-- =================================================================
-             VUE 2 : ARRÊTS INTERNES (PARETO MACHINES + PARETO CAUSES EN TOOLTIP)
+             VUE : SAISIE GMAO
+             ================================================================= -->
+        <div id="view-gmao" class="dashboard-view d-none">
+            <div class="dashboard-card mb-4">
+                <div class="card-royal-banner">
+                    <div>
+                        <h2 class="section-heading"><i class="bi bi-pencil-square me-2"></i>Saisie des Interventions & Arrêts Machine</h2>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge rounded-pill px-3 py-2" style="background: rgba(255,255,255,0.18); color: #FFFFFF;" id="gmaoFormModeBadge">Nouvelle saisie</span>
+                        <button type="button" class="btn btn-light btn-sm fw-semibold rounded-3" id="exportGmaoExcelBtn">
+                            <i class="bi bi-file-earmark-arrow-down me-1"></i>Exporter Excel
+                        </button>
+                    </div>
+                </div>
+
+                <form id="gmaoForm">
+                    <input type="hidden" id="gmaoEditId" value="">
+                    <div class="row g-3">
+                        <div class="col-md-6 col-lg-2">
+                            <label for="gmaoDate" class="filter-label">Date début (Du) *</label>
+                            <input type="date" id="gmaoDate" class="form-control" required>
+                        </div>
+
+                        <div class="col-md-6 col-lg-2">
+                            <label for="gmaoDateEnd" class="filter-label">Date fin (Au)</label>
+                            <input type="date" id="gmaoDateEnd" class="form-control">
+                        </div>
+
+                        <div class="col-md-4 col-lg-2">
+                            <label for="gmaoLine" class="filter-label">Ligne *</label>
+                            <select id="gmaoLine" class="form-select" required>
+                                <option value="Sidel">Ligne Sidel (L1)</option>
+                                <option value="KHS">Ligne KHS (L2)</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-4 col-lg-3">
+                            <label for="gmaoEquipement" class="filter-label">Équipement concerné *</label>
+                            <input type="text" id="gmaoEquipement" class="form-control" placeholder="Ex: Souffleuse, Soutireuse..." list="equipementSuggestions" required>
+                            <datalist id="equipementSuggestions">
+                                <option value="Souffleuse (SB014)">
+                                <option value="Soutireuse">
+                                <option value="Boucheuse">
+                                <option value="Étiqueteuse">
+                                <option value="Fardeleuse">
+                                <option value="Palettiseur">
+                                <option value="Banderoleuse">
+                                <option value="Convoyeur">
+                                <option value="Dateuse / Codeuse">
+                                <option value="Inspectrice">
+                            </datalist>
+                        </div>
+
+                        <div class="col-md-4 col-lg-3">
+                            <label for="gmaoType" class="filter-label">Type d'intervention *</label>
+                            <select id="gmaoType" class="form-select" required>
+                                <option value="Entretien correctif">Entretien correctif</option>
+                                <option value="Entretien préventif">Entretien préventif</option>
+                                <option value="Intervention externe corrective">Intervention externe corrective</option>
+                                <option value="Intervention externe planifiable">Intervention externe planifiable</option>
+                                <option value="Vérification électrique">Vérification électrique</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="gmaoAnomalie" class="filter-label">Anomalie *</label>
+                            <textarea id="gmaoAnomalie" class="form-control" rows="2" placeholder="Décrire l'anomalie..." required></textarea>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="gmaoAction" class="filter-label">Action corrective *</label>
+                            <textarea id="gmaoAction" class="form-control" rows="2" placeholder="Décrire l'action corrective..." required></textarea>
+                        </div>
+
+                        <div class="col-md-4 col-lg-2">
+                            <label for="gmaoDuree" class="filter-label">Durée (min) *</label>
+                            <input type="number" id="gmaoDuree" class="form-control" min="0" step="any" placeholder="Ex: 45" required>
+                        </div>
+                        <!-- À placer dans #gmaoForm, juste après le champ gmaoDuree -->
+<div class="col-md-4 col-lg-2">
+    <label for="gmaoToHours" class="filter-label">TO / Postes (h) <span class="text-primary">2027</span></label>
+    <input type="number" id="gmaoToHours" class="form-control" min="0" step="any" placeholder="Ex: 8">
+</div>
+                        <div class="col-md-4 col-lg-2">
+                            <label for="gmaoStatut" class="filter-label">Statut *</label>
+                            <select id="gmaoStatut" class="form-select" required>
+                                <option value="Clôturé">Clôturé</option>
+                                <option value="En cours">En cours</option>
+                                <option value="Bloqué">Bloqué</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-4 col-lg-2">
+                            <label for="gmaoPriorite" class="filter-label">Priorité *</label>
+                            <select id="gmaoPriorite" class="form-select" required>
+                                <option value="Urgent">Urgent</option>
+                                <option value="Moyen" selected>Moyen</option>
+                                <option value="Planifiable">Planifiable</option>
+                                <option value="Critique">Critique</option>
+                                <option value="Très élevée">Très élevée</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-6 col-lg-3">
+                            <label for="gmaoResponsable" class="filter-label">Responsable *</label>
+                            <input type="text" id="gmaoResponsable" class="form-control" placeholder="Nom du responsable" required>
+                        </div>
+
+                        <div class="col-md-6 col-lg-3">
+                            <label for="gmaoTechnicien" class="filter-label">Technicien *</label>
+                            <input type="text" id="gmaoTechnicien" class="form-control" placeholder="Nom du technicien" required>
+                        </div>
+
+                        <div class="col-12 d-flex flex-wrap align-items-center justify-content-between gap-3 pt-2">
+                            <div class="form-check gmao-checkbox-box">
+                                <input class="form-check-input" type="checkbox" id="gmaoArretProd">
+                                <label class="form-check-label fw-bold" for="gmaoArretProd" style="color: var(--navy-deep);">
+                                    <i class="bi bi-exclamation-octagon-fill text-danger me-1"></i>Arrêt de production
+                                </label>
+                            </div>
+
+                            <div class="d-flex gap-2">
+                                <button type="button" class="btn btn-outline-secondary fw-semibold px-3 d-none" id="gmaoCancelEditBtn" style="border-radius: 10px;">
+                                    Annuler modification
+                                </button>
+                                <button type="submit" class="btn text-white fw-semibold px-4" style="background-color: var(--industrial-blue); border-radius: 10px;">
+                                    <i class="bi bi-check2-circle me-1"></i><span id="gmaoSubmitBtnText">Enregistrer l'arrêt</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <div class="dashboard-card">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                    <div>
+                        <h2 class="section-heading">Journal des Interventions & Arrêts GMAO</h2>
+                        <p class="section-sub mb-0" id="gmaoJournalCount">0 intervention(s)</p>
+                    </div>
+                    <div class="d-flex gap-2 flex-wrap">
+                        <select id="filterGmaoStatut" class="form-select form-select-sm" style="width: auto;">
+                            <option value="ALL">Tous statuts</option>
+                            <option value="Clôturé">Clôturé</option>
+                            <option value="En cours">En cours</option>
+                            <option value="Bloqué">Bloqué</option>
+                        </select>
+                        <input type="text" id="searchGmaoInput" class="form-control form-control-sm" style="min-width: 220px;" placeholder="Rechercher...">
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-custom">
+                        <thead>
+                            <tr>
+                                <th>Date / Période</th>
+                                <th>Ligne</th>
+                                <th>Équipement</th>
+                                <th>Type d'intervention</th>
+                                <th>Anomalie / Action</th>
+                                <th>Responsable / Tech.</th>
+                                <th>Priorité</th>
+                                <th>Statut</th>
+                                <th class="text-center">Arrêt Prod.</th>
+                                <th class="text-end">Durée (<span class="unit-label">min</span>)</th>
+                                <th class="text-center">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="gmaoTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- =================================================================
+             VUE 2 : ARRÊTS INTERNES (PARETO)
              ================================================================= -->
         <div id="view-internes" class="dashboard-view d-none">
             <div class="dashboard-card mb-4" style="border-left: 5px solid var(--industrial-blue);">
                 <div class="row align-items-center g-3">
                     <div class="col-lg-5">
                         <div class="d-flex align-items-center gap-2 mb-1">
-                            <span class="badge px-3 py-2 rounded-pill" style="background: var(--industrial-blue); color: white;" id="paretoScopeBadge">PANNES MACHINES</span>
-                            <span class="text-muted small fw-semibold">Arrêts Internes</span>
+                            <span class="badge px-3 py-2 rounded-pill" style="background: var(--industrial-blue); color: white;">PANNES MACHINES</span>
+                            <button type="button" class="btn btn-sm btn-excel-inline trigger-excel-btn">
+                                <i class="bi bi-file-earmark-excel-fill me-1"></i>Injecter Excel
+                            </button>
                         </div>
-                        <h2 class="section-heading mb-1" id="paretoLineTitle">Diagramme de Pareto des Pannes Machines</h2>
-                        <p class="section-sub mb-0">Regroupe les mêmes machines (majuscules/minuscules unifiées) et exclut les micro-arrêts.</p>
+                        <h2 class="section-heading mb-1">Diagramme de Pareto des Pannes Machines</h2>
                     </div>
                     <div class="col-lg-7">
                         <div class="row g-2 text-center">
@@ -383,10 +596,6 @@
                 <div class="card-royal-banner">
                     <div>
                         <h2 class="section-heading">Pareto des Pannes Machines (Arrêts Internes)</h2>
-                        <p class="section-sub">
-                            <i class="bi bi-info-circle-fill me-1"></i>
-                            Passez le curseur sur la barre d'une machine pour afficher son Pareto des causes d'arrêts et le détail des pannes.
-                        </p>
                     </div>
                 </div>
                 <div class="chart-container-lg">
@@ -397,8 +606,7 @@
             <div class="dashboard-card">
                 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
                     <div>
-                        <h2 class="section-heading">Détail des Pannes Machines (Arrêts Internes)</h2>
-                        <p class="section-sub mb-0">Liste filtrée uniquement sur les pannes machines (micro-arrêts et autres arrêts exclus)</p>
+                        <h2 class="section-heading">Détail des Pannes Machines</h2>
                     </div>
                     <div style="min-width: 240px;">
                         <input type="text" id="searchInternesInput" class="form-control form-control-sm" placeholder="Filtrer par machine, ligne ou cause...">
@@ -426,19 +634,24 @@
              VUE 3 : ARRÊTS HORS TIRAGE
              ================================================================= -->
         <div id="view-hors-tirage" class="dashboard-view d-none">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <h2 class="section-heading mb-0">Arrêts Hors Tirage</h2>
+                <button type="button" class="btn btn-sm btn-excel-inline trigger-excel-btn">
+                    <i class="bi bi-file-earmark-excel-fill me-1"></i>Injecter Excel
+                </button>
+            </div>
+
             <div class="row g-3 mb-4">
                 <div class="col-md-4">
                     <div class="kpi-card kpi-warning">
                         <span class="kpi-title">Cumul Arrêts Hors Tirage</span>
                         <div class="kpi-value" id="htTotalDuration">0 min</div>
-                        <div class="small text-muted">Durée totale des arrêts hors tirage</div>
                     </div>
                 </div>
                 <div class="col-md-4">
                     <div class="kpi-card">
                         <span class="kpi-title">Nombre d'Événements</span>
                         <div class="kpi-value" id="htEventCount">0</div>
-                        <div class="small text-muted">Occurrences sur la période</div>
                     </div>
                 </div>
                 <div class="col-md-4">
@@ -456,7 +669,6 @@
                         <div class="card-royal-banner">
                             <div>
                                 <h2 class="section-heading">Évolution des Arrêts Hors Tirage</h2>
-                                <p class="section-sub">Suivi chronologique par date (survolez un point pour voir la liste détaillée du jour)</p>
                             </div>
                         </div>
                         <div class="chart-container">
@@ -469,7 +681,6 @@
                         <div class="card-royal-banner">
                             <div>
                                 <h2 class="section-heading">Répartition par Cause</h2>
-                                <p class="section-sub">Origine des arrêts hors tirage</p>
                             </div>
                         </div>
                         <div class="chart-container">
@@ -503,26 +714,30 @@
              VUE 4 : ARRÊTS PLANIFIÉS
              ================================================================= -->
         <div id="view-planifies" class="dashboard-view d-none">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <h2 class="section-heading mb-0">Arrêts Planifiés</h2>
+                <button type="button" class="btn btn-sm btn-excel-inline trigger-excel-btn">
+                    <i class="bi bi-file-earmark-excel-fill me-1"></i>Injecter Excel
+                </button>
+            </div>
+
             <div class="row g-3 mb-4">
                 <div class="col-md-4">
                     <div class="kpi-card kpi-positive">
                         <span class="kpi-title">Volume Arrêts Planifiés</span>
                         <div class="kpi-value" id="planTotalDuration" style="color: var(--teal-planned);">0 min</div>
-                        <div class="small text-muted">Durée totale des arrêts planifiés</div>
                     </div>
                 </div>
                 <div class="col-md-4">
                     <div class="kpi-card">
                         <span class="kpi-title">Interventions Planifiées</span>
                         <div class="kpi-value" id="planEventCount">0</div>
-                        <div class="small text-muted">Arrêts planifiés enregistrés</div>
                     </div>
                 </div>
                 <div class="col-md-4">
                     <div class="kpi-card kpi-purple">
                         <span class="kpi-title">Part des Arrêts Planifiés</span>
                         <div class="kpi-value" id="planSharePct" style="color: var(--vivid-purple);">0.0%</div>
-                        <div class="small text-muted">Ratio Planifié / Total arrêts</div>
                     </div>
                 </div>
             </div>
@@ -533,7 +748,6 @@
                         <div class="card-royal-banner">
                             <div>
                                 <h2 class="section-heading">Répartition des Arrêts Planifiés par Cause</h2>
-                                <p class="section-sub">Durée par CAUSE_ARRET planifiée</p>
                             </div>
                         </div>
                         <div class="chart-container">
@@ -546,7 +760,6 @@
                         <div class="card-royal-banner">
                             <div>
                                 <h2 class="section-heading">Arrêts Planifiés par Machine</h2>
-                                <p class="section-sub">Répartition par MACHINE</p>
                             </div>
                         </div>
                         <div class="chart-container">
@@ -579,7 +792,7 @@
     </main>
 
     <!-- =====================================================================
-         FENÊTRE MODALE : CALCULER LES KPIs ET SAISIR (SYNCHRO PARTAGÉE)
+         FENÊTRE MODALE : CALCULER LES KPIs ET SAISIR
          ===================================================================== -->
     <div class="modal fade" id="kpiModal" tabindex="-1" aria-labelledby="kpiModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
@@ -589,9 +802,6 @@
                         <h5 class="modal-title fw-bold" id="kpiModalLabel">
                             <i class="bi bi-calculator-fill me-2"></i>Calcul et Saisie Mensuelle des KPIs Maintenance
                         </h5>
-                        <div class="small" style="color: var(--light-blue);">
-                            Vos saisies sont synchronisées en temps réel sur Firebase pour toute l'équipe (avec cache local de secours)
-                        </div>
                     </div>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fermer"></button>
                 </div>
@@ -603,18 +813,34 @@
                                 <i class="bi bi-calendar-check me-1"></i>1. Mois sélectionné :
                             </label>
                             <select id="modalMonthSelect" class="form-select fw-semibold">
-                                <option value="2026-01">Janvier 2026</option>
-                                <option value="2026-02">Février 2026</option>
-                                <option value="2026-03">Mars 2026</option>
-                                <option value="2026-04">Avril 2026</option>
-                                <option value="2026-05">Mai 2026</option>
-                                <option value="2026-06">Juin 2026</option>
-                                <option value="2026-07">Juillet 2026</option>
-                                <option value="2026-08">Août 2026</option>
-                                <option value="2026-09">Septembre 2026</option>
-                                <option value="2026-10">Octobre 2026</option>
-                                <option value="2026-11">Novembre 2026</option>
-                                <option value="2026-12">Décembre 2026</option>
+                                <optgroup label="2026">
+                                    <option value="2026-01">Janvier 2026</option>
+                                    <option value="2026-02">Février 2026</option>
+                                    <option value="2026-03">Mars 2026</option>
+                                    <option value="2026-04">Avril 2026</option>
+                                    <option value="2026-05">Mai 2026</option>
+                                    <option value="2026-06">Juin 2026</option>
+                                    <option value="2026-07">Juillet 2026</option>
+                                    <option value="2026-08">Août 2026</option>
+                                    <option value="2026-09">Septembre 2026</option>
+                                    <option value="2026-10">Octobre 2026</option>
+                                    <option value="2026-11">Novembre 2026</option>
+                                    <option value="2026-12">Décembre 2026</option>
+                                </optgroup>
+                                <optgroup label="2027">
+                                    <option value="2027-01">Janvier 2027</option>
+                                    <option value="2027-02">Février 2027</option>
+                                    <option value="2027-03">Mars 2027</option>
+                                    <option value="2027-04">Avril 2027</option>
+                                    <option value="2027-05">Mai 2027</option>
+                                    <option value="2027-06">Juin 2027</option>
+                                    <option value="2027-07">Juillet 2027</option>
+                                    <option value="2027-08">Août 2027</option>
+                                    <option value="2027-09">Septembre 2027</option>
+                                    <option value="2027-10">Octobre 2027</option>
+                                    <option value="2027-11">Novembre 2027</option>
+                                    <option value="2027-12">Décembre 2027</option>
+                                </optgroup>
                             </select>
                         </div>
                         <div class="col-md-6">
@@ -629,7 +855,6 @@
                     </div>
 
                     <div class="row g-4">
-                        <!-- BLOC 1 : Ligne 1 (Sidel) -->
                         <div class="col-lg-6">
                             <div class="line-box-sidel">
                                 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -649,7 +874,7 @@
                                         <input type="number" step="1" min="0" class="form-control kpi-input" id="l1Breakdowns" placeholder="0">
                                     </div>
                                     <div class="col-sm-12">
-                                        <label for="l1RunTime" class="form-label small fw-semibold mb-1">Temps de fonctionnement (<span class="modal-unit-text">min</span>)</label>
+                                        <label for="l1RunTime" class="form-label small fw-semibold mb-1">Temps de fonctionnement / Production (<span class="modal-unit-text">min</span>)</label>
                                         <input type="number" step="any" min="0" class="form-control kpi-input" id="l1RunTime" placeholder="0">
                                     </div>
                                     <div class="col-sm-6">
@@ -671,7 +896,6 @@
                             </div>
                         </div>
 
-                        <!-- BLOC 2 : Ligne 2 (KHS) -->
                         <div class="col-lg-6">
                             <div class="line-box-khs">
                                 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -691,7 +915,7 @@
                                         <input type="number" step="1" min="0" class="form-control kpi-input" id="l2Breakdowns" placeholder="0">
                                     </div>
                                     <div class="col-sm-12">
-                                        <label for="l2RunTime" class="form-label small fw-semibold mb-1">Temps de fonctionnement (<span class="modal-unit-text">min</span>)</label>
+                                        <label for="l2RunTime" class="form-label small fw-semibold mb-1">Temps de fonctionnement / Production (<span class="modal-unit-text">min</span>)</label>
                                         <input type="number" step="any" min="0" class="form-control kpi-input" id="l2RunTime" placeholder="0">
                                     </div>
                                     <div class="col-sm-6">
@@ -727,7 +951,7 @@
         </div>
     </div>
 
-    <!-- Petite bulle de notification en bas à droite -->
+    <!-- Notification Toast -->
     <div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1080;">
         <div id="appToast" class="toast align-items-center text-white border-0 rounded-4 shadow" role="alert" aria-live="assertive" aria-atomic="true" style="background-color: var(--navy-deep);">
             <div class="d-flex">
@@ -737,7 +961,6 @@
         </div>
     </div>
 
-    <!-- Script Bootstrap + cerveau applicatif en module ES (requis pour Firebase) -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script type="module" src="./index.js"></script>
 </body>
