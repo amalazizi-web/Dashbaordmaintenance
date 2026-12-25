@@ -234,18 +234,17 @@ body {
     position: absolute;
     top: -12%;
     bottom: -12%;
-    /* Centrée entre le bloc titre (gauche) et la pastille (droite) */
-    left: 55%;
+    /* Glissée un peu plus près de "Ksiba" tout en restant fondue */
+    left: 49%;
     transform: translateX(-50%);
-    width: min(56vw, 720px);
+    width: min(58vw, 740px);
     background: url("./Designer-_8_.jpeg") no-repeat center center / 118%;
     opacity: 0.58;
     mix-blend-mode: screen;
-    /* Fondu doux sur les 4 bords pour disparaître dans le dégradé */
     -webkit-mask-image:
-        radial-gradient(ellipse 56% 62% at 50% 50%, #000 35%, rgba(0, 0, 0, 0.55) 68%, transparent 100%);
+        radial-gradient(ellipse 58% 64% at 52% 50%, #000 34%, rgba(0, 0, 0, 0.55) 68%, transparent 100%);
     mask-image:
-        radial-gradient(ellipse 56% 62% at 50% 50%, #000 35%, rgba(0, 0, 0, 0.55) 68%, transparent 100%);
+        radial-gradient(ellipse 58% 64% at 52% 50%, #000 34%, rgba(0, 0, 0, 0.55) 68%, transparent 100%);
     pointer-events: none;
     z-index: 0;
 }
