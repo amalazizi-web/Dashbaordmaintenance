@@ -253,6 +253,7 @@ body {
     pointer-events: none;
     z-index: 0;
 }
+
 .hero-banner > * {
     position: relative;
     z-index: 1;
@@ -596,6 +597,229 @@ body {
 .badge-prio-critique    { background-color: rgba(234, 88, 12, 0.18); color: #C2410C; font-weight: 700; }
 .badge-prio-tres-elevee { background-color: rgba(220, 38, 38, 0.18); color: #991B1B; font-weight: 700; }
 
+/* =====================================================================
+   9. DIAGRAMME DE GANTT HAUTE LISIBILITÉ — ARRÊTS PLANIFIÉS
+   ===================================================================== */
+.gantt-wrapper {
+    width: 100%;
+    overflow-x: auto;
+    border: 2px solid #CBD7E6;
+    border-radius: 14px;
+    background: #F8FAFC;
+    padding: 0.35rem;
+}
+
+.gantt-table {
+    width: max-content;
+    min-width: 100%;
+    border-collapse: separate;
+    border-spacing: 0 6px;
+    font-size: 0.8rem;
+}
+
+.gantt-table th,
+.gantt-table td {
+    border-top: 1px solid #D5E0EE;
+    border-bottom: 1px solid #D5E0EE;
+    border-left: 1px solid #E2E8F0;
+    border-right: 1px solid #E2E8F0;
+    text-align: center;
+    vertical-align: middle;
+}
+
+.gantt-sticky-col {
+    position: sticky;
+    left: 0;
+    z-index: 4;
+    min-width: 280px;
+    max-width: 310px;
+    text-align: left !important;
+    background: #FFFFFF;
+    padding: 0.7rem 0.85rem !important;
+    border-radius: 10px 0 0 10px;
+    box-shadow: 4px 0 12px rgba(6, 30, 58, 0.08);
+}
+
+.gantt-table thead .gantt-sticky-col {
+    z-index: 5;
+    background: linear-gradient(90deg, #061E3A 0%, #0A2E5A 100%);
+    color: #FFFFFF;
+    font-weight: 800;
+}
+
+.gantt-tag-pill {
+    display: inline-block;
+    font-size: 0.65rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    padding: 0.15rem 0.45rem;
+    border-radius: 6px;
+    background: rgba(22, 163, 74, 0.25);
+    color: #BBF7D0;
+    border: 1px solid rgba(187, 247, 208, 0.45);
+    margin-bottom: 0.25rem;
+}
+
+.gantt-week-header {
+    font-weight: 800;
+    font-size: 0.82rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 0.6rem 0.75rem !important;
+    color: #FFFFFF;
+    border-radius: 8px;
+}
+
+.gantt-week-active {
+    background: linear-gradient(90deg, #15803D 0%, #16A34A 100%);
+    color: #FFFFFF;
+}
+
+.gantt-week-empty-red {
+    background: linear-gradient(90deg, #B91C1C 0%, #DC2626 100%);
+    color: #FFFFFF;
+}
+
+.gantt-day-header {
+    min-width: 84px;
+    padding: 0.5rem 0.35rem !important;
+    background: #FFFFFF;
+    color: var(--navy-deep);
+    font-weight: 700;
+    font-size: 0.74rem;
+    line-height: 1.25;
+}
+
+.gantt-day-header-red {
+    background: #FEE2E2;
+    color: #991B1B;
+}
+
+.gantt-day-num {
+    display: block;
+    font-size: 0.72rem;
+    color: var(--slate-gray);
+    font-weight: 600;
+}
+
+.gantt-day-header-red .gantt-day-num {
+    color: #B91C1C;
+    font-weight: 800;
+}
+
+.gantt-cell {
+    min-width: 84px;
+    height: 76px;
+    padding: 5px !important;
+    background: #FFFFFF;
+}
+
+.gantt-cell-weekend {
+    background: #F1F5F9;
+}
+
+.gantt-cell-empty-week {
+    background: #FEF2F2;
+}
+
+.gantt-cell-planned {
+    background: linear-gradient(135deg, #16A34A 0%, #15803D 100%) !important;
+    color: #FFFFFF;
+    cursor: pointer;
+    border-radius: 10px;
+    border: 2px solid #14532D !important;
+    box-shadow: 0 4px 12px rgba(21, 128, 61, 0.28);
+    transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.gantt-cell-planned:hover {
+    transform: translateY(-2px) scale(1.02);
+    box-shadow: 0 8px 18px rgba(21, 128, 61, 0.38);
+    position: relative;
+    z-index: 3;
+}
+
+.gantt-bar-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 2px;
+    width: 100%;
+    height: 100%;
+    padding: 4px 6px;
+    text-align: left;
+    color: #FFFFFF;
+    overflow: hidden;
+}
+
+.gantt-bar-type {
+    font-size: 0.64rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.22);
+    color: #FFFFFF;
+}
+
+.gantt-bar-dur {
+    font-size: 0.74rem;
+    font-weight: 800;
+    line-height: 1.1;
+    white-space: nowrap;
+}
+
+.gantt-bar-note {
+    font-size: 0.66rem;
+    font-weight: 500;
+    color: #DCFCE7;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+}
+
+.gantt-legend-swatch {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    background-color: #16A34A;
+    border: 1px solid #DCFCE7;
+    vertical-align: middle;
+}
+
+.gantt-legend-swatch-red {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    background-color: #DC2626;
+    border: 1px solid #FEE2E2;
+    vertical-align: middle;
+}
+
+.gantt-detail-bar {
+    background: #F0FDF4;
+    border: 1px solid #86EFAC;
+    border-left: 5px solid #16A34A;
+    border-radius: 12px;
+    padding: 0.95rem 1.2rem;
+    color: #14532D;
+    font-size: 0.86rem;
+}
+
+.gantt-empty {
+    padding: 2.5rem 1rem;
+    text-align: center;
+    color: var(--slate-gray);
+    font-size: 0.92rem;
+}
+
+/* =====================================================================
+   10. RESPONSIVE MOBILE
+   ===================================================================== */
 .mobile-topbar {
     display: none;
     background-color: var(--navy-deep);
