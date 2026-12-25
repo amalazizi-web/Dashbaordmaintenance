@@ -218,17 +218,41 @@ body {
 .hero-banner {
     position: relative;
     overflow: hidden;
-    min-height: 310px;
-    padding: 2.25rem 2.5rem;
-    margin-bottom: 1.5rem;
-    border-radius: 18px;
-    color: var(--white, #FFFFFF);
-    display: flex;
-    align-items: center;
-    background: linear-gradient(95deg, #072242 0%, #072242 46%, #0B315E 74%, #10427C 100%);
-    box-shadow: 0 10px 28px rgba(7, 34, 66, 0.22);
+    min-height: 360px;
+    padding: 2rem 2.5rem;
 }
 
+.hero-banner::after {
+    content: "";
+    position: absolute;
+    top: 12px;
+    bottom: 12px;
+    left: 52%;
+    transform: translateX(-50%);
+    width: min(58vw, 760px);
+    background: url("./Designer-_8_.jpeg") no-repeat center bottom / contain;
+    opacity: 0.65;
+    mix-blend-mode: screen;
+    /* Fondu uniquement sur les côtés gauche/droit et un léger fondu en haut */
+    -webkit-mask-image: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(0, 0, 0, 0.75) 14%,
+        #000000 26%,
+        #000000 82%,
+        transparent 100%
+    );
+    mask-image: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(0, 0, 0, 0.75) 14%,
+        #000000 26%,
+        #000000 82%,
+        transparent 100%
+    );
+    pointer-events: none;
+    z-index: 0;
+}
 .hero-banner {
     position: relative;
     overflow: hidden;
