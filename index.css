@@ -236,8 +236,26 @@ body {
     position: absolute;
     inset: 0;
     background:
-        linear-gradient(90deg, #072242 0%, rgba(7, 34, 66, 0.88) 32%, rgba(7, 34, 66, 0) 47%, rgba(11, 49, 94, 0) 76%, #10427C 100%),
-        linear-gradient(180deg, #072242 0%, rgba(7, 34, 66, 0) 20%, rgba(11, 49, 94, 0) 84%, rgba(7, 34, 66, 0.65) 100%);
+        linear-gradient(
+            90deg,
+            #072242 0%,
+            #072242 35%,
+            rgba(7, 34, 66, 0.45) 45%,
+            rgba(11, 49, 94, 0) 54%,
+            rgba(11, 49, 94, 0) 72%,
+            rgba(11, 49, 94, 0.65) 81%,
+            #0B315E 92%,
+            #10427C 100%
+        ),
+        linear-gradient(
+            180deg,
+            #072242 0%,
+            rgba(7, 34, 66, 0.55) 10%,
+            rgba(7, 34, 66, 0) 24%,
+            rgba(11, 49, 94, 0) 80%,
+            rgba(7, 34, 66, 0.85) 95%,
+            #072242 100%
+        );
     pointer-events: none;
     z-index: 2;
 }
