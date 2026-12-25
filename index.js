@@ -1,5 +1,5 @@
 /* =====================================================================
-   CODE JAVASCRIPT : DASHBOARD SAFIA KSIBA + MODULE GMAO (FIREBASE SYNC)
+   CODE JAVASCRIPT : DASHBOARD SAFIA KSIBA + MODULE GMAO + GANTT PLANIFIÉ
    ===================================================================== */
 
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
@@ -41,7 +41,7 @@ let state = {
     dateTo: '',
     unit: 'min',
     stoppages: [],
-    gmaoEntries: [],       // Liste consolidée des interventions GMAO (tous mois)
+    gmaoEntries: [],
     monthlyKpis: {},
     monthSourceLabels: {}
 };
@@ -55,9 +55,7 @@ let charts = {
     syntheseDoughnut: null,
     pareto: null,
     htTrend: null,
-    htCause: null,
-    planBar: null,
-    planDoughnut: null
+    htCause: null
 };
 
 // =====================================================================
@@ -94,13 +92,23 @@ function round2(num) {
     return Math.round((Number(num) || 0) * 100) / 100;
 }
 
+function isPlannedPreventiveType(gmaoType) {
+    const t = String(gmaoType || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return t.includes('preventif') || t.includes('planifiable');
+}
+
+function isExternalInterventionType(gmaoType) {
+    const t = String(gmaoType || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return t.includes('externe');
+}
+
 function mapGmaoTypeToStopType(gmaoType) {
     const t = String(gmaoType || '').toLowerCase();
     if (t.includes('préventif') || t.includes('planifiable') || t.includes('électrique')) {
         return 'Arrêt planifié';
     }
-    if (t.includes('externe corrective')) {
-        return 'Panne machine';
+    if (t.includes('externe')) {
+        return 'Arrêt hors tirage';
     }
     return 'Panne machine';
 }
@@ -119,6 +127,52 @@ function isClosedStatus(statut) {
 function isCorrectiveClosed(entry) {
     const type = String(entry.typeIntervention || '').toLowerCase();
     return type.includes('correctif') && isClosedStatus(entry.statut);
+}
+
+function escapeHtml(text) {
+    return String(text || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+function parseIsoDateLocal(isoStr) {
+    const parts = String(isoStr || '').split('-').map(Number);
+    if (parts.length !== 3 || parts.some(isNaN)) return null;
+    return new Date(parts[0], parts[1] - 1, parts[2]);
+}
+
+function toIsoDateLocal(dateObj) {
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const d = String(dateObj.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
+
+// =====================================================================
+// MASQUAGE DYNAMIQUE DES CHAMPS ANOMALIE / ACTION SELON LE TYPE
+// =====================================================================
+function updateGmaoFormVisibility() {
+    const typeVal = document.getElementById('gmaoType')?.value || '';
+    const hideFields = isPlannedPreventiveType(typeVal);
+
+    const anomalieGroup = document.getElementById('gmaoAnomalieGroup');
+    const actionGroup = document.getElementById('gmaoActionGroup');
+    const anomalieInput = document.getElementById('gmaoAnomalie');
+    const actionInput = document.getElementById('gmaoAction');
+
+    if (anomalieGroup) anomalieGroup.classList.toggle('d-none', hideFields);
+    if (actionGroup) actionGroup.classList.toggle('d-none', hideFields);
+
+    if (anomalieInput) {
+        anomalieInput.required = !hideFields;
+        if (hideFields) anomalieInput.value = '';
+    }
+    if (actionInput) {
+        actionInput.required = !hideFields;
+        if (hideFields) actionInput.value = '';
+    }
 }
 
 // =====================================================================
@@ -193,6 +247,7 @@ function rebuildAllListsFromMaps() {
             const cleanItem = {
                 id: item.id || `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
                 date: item.date || `${monthKey}-01`,
+                dateEnd: item.dateEnd || item.date || `${monthKey}-01`,
                 line: item.line || 'Sidel',
                 equipement: normalizeMachineName(item.equipement),
                 typeIntervention: item.typeIntervention || 'Entretien correctif',
@@ -209,14 +264,16 @@ function rebuildAllListsFromMaps() {
             };
             mergedGmao.push(cleanItem);
 
-            // Alimenter automatiquement les analyses graphiques avec les saisies GMAO
-            if (cleanItem.arretProduction && cleanItem.dureeMin > 0) {
+            const isExternal = isExternalInterventionType(cleanItem.typeIntervention);
+            const isPlanned = isPlannedPreventiveType(cleanItem.typeIntervention);
+
+            if ((cleanItem.arretProduction && cleanItem.dureeMin > 0) || isPlanned || isExternal) {
                 mergedStoppages.push({
                     date: cleanItem.date,
                     line: cleanItem.line,
                     machine: cleanItem.equipement,
                     durationMin: cleanItem.dureeMin,
-                    type: mapGmaoTypeToStopType(cleanItem.typeIntervention),
+                    type: isExternal ? 'Arrêt hors tirage' : mapGmaoTypeToStopType(cleanItem.typeIntervention),
                     cause: cleanItem.anomalie || cleanItem.typeIntervention,
                     source: 'gmao'
                 });
@@ -367,7 +424,6 @@ function computeKpis2026(params) {
 }
 
 function computeKpis2027FromGmao(entries) {
-    // 1. Heures de production planifiées (TO) : somme des TO déclarés (dédupliqués par date + ligne)
     let toHours = 0;
     const seenToKeys = new Set();
     entries.forEach(e => {
@@ -380,31 +436,18 @@ function computeKpis2027FromGmao(entries) {
     });
     const toMin = toHours * 60;
 
-    // 2. Interventions correctives clôturées
     const corrClosed = entries.filter(isCorrectiveClosed);
     const nbInterventions = corrClosed.length;
     const repairTimeMin = corrClosed.reduce((s, e) => s + (Number(e.dureeMin) || 0), 0);
 
-    // 3. MTTR = Temps de réparation / Nombre d'interventions
     const mttrMin = nbInterventions > 0 ? repairTimeMin / nbInterventions : 0;
-
-    // 4. Temps de fonctionnement = TO - durée des arrêts correctifs clôturés
     const runTimeMin = Math.max(0, toMin - repairTimeMin);
-
-    // 5. MTBF = Temps de fonctionnement / Nombre d'interventions
     const mtbfMin = nbInterventions > 0 ? runTimeMin / nbInterventions : 0;
+    const availability = (mtbfMin + mttrMin) > 0 ? (mtbfMin / (mtbfMin + mttrMin)) * 100 : 0;
 
-    // 6. Taux de disponibilité ligne = MTBF / (MTBF + MTTR) * 100
-    const availability = (mtbfMin + mttrMin) > 0
-        ? (mtbfMin / (mtbfMin + mttrMin)) * 100
-        : 0;
-
-    // 7. Taux de maintenance correctif = durée correctifs clôturés / durée de tous types clôturés
     const allClosed = entries.filter(e => isClosedStatus(e.statut));
     const allClosedDurMin = allClosed.reduce((s, e) => s + (Number(e.dureeMin) || 0), 0);
-    const correctiveRate = allClosedDurMin > 0
-        ? (repairTimeMin / allClosedDurMin) * 100
-        : 0;
+    const correctiveRate = allClosedDurMin > 0 ? (repairTimeMin / allClosedDurMin) * 100 : 0;
 
     return {
         mttrMin,
@@ -643,7 +686,6 @@ function renderSyntheseView() {
         corrNote.style.fontWeight = '400';
     }
 
-    // Heures de production (TO planifié en 2027, cumul fonctionnement en 2026)
     const prodSourceGlobal = is2027 ? (kpis.global.toMin || 0) : (kpis.global.runTimeMin || 0);
     const prodSourceL1 = is2027 ? (kpis.l1.toMin || 0) : (kpis.l1.runTimeMin || 0);
     const prodSourceL2 = is2027 ? (kpis.l2.toMin || 0) : (kpis.l2.runTimeMin || 0);
@@ -670,7 +712,6 @@ function renderSyntheseView() {
 
     document.getElementById('syntheseUnitBadge').textContent = state.unit === 'hour' ? 'Unité : Heures (h)' : 'Unité : Minutes (min)';
 
-    // Graphiques synthèse
     const filtered = getFilteredStoppages();
     const categories = ['Panne machine', 'Autre arrêt interne', 'Micro-arrêt', 'Arrêt hors tirage', 'Arrêt planifié'];
     const factor = state.unit === 'hour' ? (1 / 60) : 1;
@@ -782,22 +823,30 @@ function getPrioriteBadgeClass(prio) {
     }
 }
 
-function resetGmaoForm() {
+function resetGmaoForm(keepCurrentDate = false) {
+    const previousDate = document.getElementById('gmaoDate').value;
     document.getElementById('gmaoForm').reset();
     document.getElementById('gmaoEditId').value = '';
     const toInput = document.getElementById('gmaoToHours');
     if (toInput) toInput.value = '';
+    const endInput = document.getElementById('gmaoDateEnd');
+    if (endInput) endInput.value = '';
+
     document.getElementById('gmaoFormModeBadge').textContent = 'Nouvelle saisie';
     document.getElementById('gmaoSubmitBtnText').textContent = "Enregistrer l'arrêt";
     document.getElementById('gmaoCancelEditBtn').classList.add('d-none');
 
-    if (state.monthFilter && state.monthFilter.startsWith('2027')) {
+    if (keepCurrentDate && previousDate) {
+        document.getElementById('gmaoDate').value = previousDate;
+    } else if (state.monthFilter && state.monthFilter.startsWith('2027')) {
         const today = new Date();
         const day = String(today.getDate()).padStart(2, '0');
         document.getElementById('gmaoDate').value = `${state.monthFilter}-${day}`;
     } else {
         document.getElementById('gmaoDate').value = new Date().toISOString().slice(0, 10);
     }
+
+    updateGmaoFormVisibility();
 }
 
 function startEditGmaoEntry(entryId) {
@@ -806,9 +855,13 @@ function startEditGmaoEntry(entryId) {
 
     document.getElementById('gmaoEditId').value = entry.id;
     document.getElementById('gmaoDate').value = entry.date;
+    const endInput = document.getElementById('gmaoDateEnd');
+    if (endInput) endInput.value = entry.dateEnd || '';
     document.getElementById('gmaoLine').value = entry.line;
     document.getElementById('gmaoEquipement').value = entry.equipement;
     document.getElementById('gmaoType').value = entry.typeIntervention;
+    updateGmaoFormVisibility();
+
     document.getElementById('gmaoAnomalie').value = entry.anomalie;
     document.getElementById('gmaoAction').value = entry.actionCorrective;
     document.getElementById('gmaoDuree').value = entry.dureeMin;
@@ -816,8 +869,8 @@ function startEditGmaoEntry(entryId) {
     if (toInput) toInput.value = entry.toHours ?? '';
     document.getElementById('gmaoStatut').value = entry.statut;
     document.getElementById('gmaoPriorite').value = entry.priorite;
-    document.getElementById('gmaoResponsable').value = entry.responsable;
     document.getElementById('gmaoTechnicien').value = entry.technicien;
+    document.getElementById('gmaoResponsable').value = entry.responsable;
     document.getElementById('gmaoArretProd').checked = Boolean(entry.arretProduction);
 
     document.getElementById('gmaoFormModeBadge').textContent = 'Modification en cours';
@@ -877,22 +930,29 @@ function renderGmaoView() {
 
     tbody.innerHTML = entries
         .sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt - a.createdAt))
-        .map(item => `
+        .map(item => {
+            const isPrev = isPlannedPreventiveType(item.typeIntervention);
+            const periodLabel = (item.dateEnd && item.dateEnd !== item.date)
+                ? `${item.date} → ${item.dateEnd}`
+                : item.date;
+            return `
             <tr>
                 <td class="fw-medium text-nowrap">
-                    <div>${item.date}</div>
+                    <div>${periodLabel}</div>
                     ${item.toHours ? `<div class="small text-primary fw-semibold">TO : ${item.toHours} h</div>` : ''}
                 </td>
                 <td><span class="badge ${item.line.toLowerCase().includes('khs') ? 'badge-khs' : 'badge-sidel'} px-2 py-1 rounded-pill">${item.line}</span></td>
                 <td class="fw-bold">${item.equipement}</td>
                 <td style="font-size: 0.8rem;">${item.typeIntervention}</td>
                 <td style="max-width: 220px; font-size: 0.8rem;">
-                    <div><strong>A :</strong> ${item.anomalie}</div>
-                    <div class="text-muted"><strong>C :</strong> ${item.actionCorrective}</div>
+                    ${isPrev
+                        ? '<span class="badge badge-planifie px-2 py-1 rounded-pill">Planifié / Préventif</span>'
+                        : `<div><strong>A :</strong> ${escapeHtml(item.anomalie)}</div><div class="text-muted"><strong>C :</strong> ${escapeHtml(item.actionCorrective)}</div>`
+                    }
                 </td>
                 <td style="font-size: 0.8rem;">
-                    <div>${item.responsable}</div>
-                    <div class="text-muted">${item.technicien}</div>
+                    <div>${escapeHtml(item.technicien)}</div>
+                    <div class="text-muted">Resp. : ${escapeHtml(item.responsable)}</div>
                 </td>
                 <td><span class="badge ${getPrioriteBadgeClass(item.priorite)} px-2 py-1 rounded-pill">${item.priorite}</span></td>
                 <td><span class="badge ${getStatutBadgeClass(item.statut)} px-2 py-1 rounded-pill">${item.statut}</span></td>
@@ -910,8 +970,8 @@ function renderGmaoView() {
                         <i class="bi bi-trash"></i>
                     </button>
                 </td>
-            </tr>
-        `).join('');
+            </tr>`;
+        }).join('');
 
     tbody.querySelectorAll('[data-edit-id]').forEach(btn => {
         btn.addEventListener('click', () => startEditGmaoEntry(btn.dataset.editId));
@@ -929,15 +989,16 @@ function exportGmaoToExcel() {
     }
 
     const rows = entries.map(e => ({
-        DATE: e.date,
+        DATE_DEBUT: e.date,
+        DATE_FIN: e.dateEnd || e.date,
         LIGNE: e.line,
         EQUIPEMENT: e.equipement,
         TYPE_INTERVENTION: e.typeIntervention,
         ANOMALIE: e.anomalie,
         ACTION_CORRECTIVE: e.actionCorrective,
         STATUT: e.statut,
-        RESPONSABLE: e.responsable,
         TECHNICIEN: e.technicien,
+        RESPONSABLE: e.responsable,
         PRIORITE: e.priorite,
         ARRET_PRODUCTION: e.arretProduction ? 'Oui' : 'Non',
         DUREE_MIN: e.dureeMin,
@@ -949,6 +1010,193 @@ function exportGmaoToExcel() {
     XLSX.utils.book_append_sheet(wb, ws, 'GMAO_Arrets');
     XLSX.writeFile(wb, `GMAO_Safia_Ksiba_${state.monthFilter}.xlsx`);
     showToast('Export Excel GMAO téléchargé.');
+}
+
+// =====================================================================
+// DIAGRAMME DE GANTT PLEINE LARGEUR (SEMAINES SANS PLANIFIÉ EN ROUGE + LABELS VERTS)
+// =====================================================================
+function renderPlannedGantt() {
+    const container = document.getElementById('plannedGanttContainer');
+    const detailBar = document.getElementById('ganttSelectedDetail');
+    if (!container) return;
+
+    const ganttTypeFilter = document.getElementById('ganttTypeFilter')?.value || 'ALL';
+    let entries = getFilteredGmaoEntries().filter(e => isPlannedPreventiveType(e.typeIntervention));
+
+    if (ganttTypeFilter !== 'ALL') {
+        entries = entries.filter(e => e.typeIntervention === ganttTypeFilter);
+    }
+
+    if (entries.length === 0) {
+        container.innerHTML = `<div class="gantt-empty"><i class="bi bi-calendar-x fs-3 d-block mb-2 text-muted"></i>Aucun arrêt planifié (Entretien préventif / Intervention externe planifiable) saisi pour cette période.</div>`;
+        if (detailBar) detailBar.classList.add('d-none');
+        return;
+    }
+
+    let rangeStart, rangeEnd;
+    if (state.monthFilter && state.monthFilter !== 'ALL' && /^\d{4}-\d{2}$/.test(state.monthFilter)) {
+        const [y, m] = state.monthFilter.split('-').map(Number);
+        rangeStart = new Date(y, m - 1, 1);
+        rangeEnd = new Date(y, m, 0);
+    } else {
+        const dates = entries.flatMap(e => [parseIsoDateLocal(e.date), parseIsoDateLocal(e.dateEnd || e.date)]).filter(Boolean);
+        rangeStart = new Date(Math.min(...dates));
+        rangeEnd = new Date(Math.max(...dates));
+    }
+
+    const days = [];
+    const cursor = new Date(rangeStart);
+    while (cursor <= rangeEnd) {
+        days.push(new Date(cursor));
+        cursor.setDate(cursor.getDate() + 1);
+    }
+
+    const weeks = [];
+    for (let i = 0; i < days.length; i += 7) {
+        weeks.push(days.slice(i, i + 7));
+    }
+
+    const dayNames = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
+
+    const rowMap = {};
+    const allPlannedIsoDates = new Set();
+
+    entries.forEach(e => {
+        const key = `${e.line}__${e.equipement}__${e.typeIntervention}`;
+        if (!rowMap[key]) {
+            rowMap[key] = {
+                line: e.line,
+                equipement: e.equipement,
+                typeIntervention: e.typeIntervention,
+                itemsByDate: {}
+            };
+        }
+        const dStart = parseIsoDateLocal(e.date);
+        const dEnd = parseIsoDateLocal(e.dateEnd || e.date) || dStart;
+        if (dStart && dEnd) {
+            const c = new Date(dStart);
+            const limit = dEnd >= dStart ? dEnd : dStart;
+            while (c <= limit) {
+                const iso = toIsoDateLocal(c);
+                allPlannedIsoDates.add(iso);
+                if (!rowMap[key].itemsByDate[iso]) rowMap[key].itemsByDate[iso] = [];
+                rowMap[key].itemsByDate[iso].push(e);
+                c.setDate(c.getDate() + 1);
+            }
+        }
+    });
+
+    const weekHasPlanned = weeks.map(wk =>
+        wk.some(d => allPlannedIsoDates.has(toIsoDateLocal(d)))
+    );
+    const dayIsInEmptyWeek = new Map();
+    weeks.forEach((wk, wIdx) => {
+        const hasPlan = weekHasPlanned[wIdx];
+        wk.forEach(d => dayIsInEmptyWeek.set(toIsoDateLocal(d), !hasPlan));
+    });
+
+    const rows = Object.values(rowMap).sort((a, b) => a.line.localeCompare(b.line) || a.equipement.localeCompare(b.equipement));
+
+    const weekHeadersHtml = weeks.map((wk, idx) => {
+        const cls = weekHasPlanned[idx] ? 'gantt-week-active' : 'gantt-week-empty-red';
+        const suffix = weekHasPlanned[idx] ? ' · GANTT ACTIF' : ' · SANS PLANIFIÉ';
+        return `<th colspan="${wk.length}" class="gantt-week-header ${cls}">semaine ${idx + 1}${suffix}</th>`;
+    }).join('');
+
+    const dayHeadersHtml = days.map(d => {
+        const iso = toIsoDateLocal(d);
+        const emptyWeekCls = dayIsInEmptyWeek.get(iso) ? 'gantt-day-header-red' : '';
+        return `<th class="gantt-day-header ${emptyWeekCls}">${dayNames[d.getDay()]}<span class="gantt-day-num">${String(d.getDate()).padStart(2, '0')}</span></th>`;
+    }).join('');
+
+    const cellPayloadStore = [];
+
+    const bodyRowsHtml = rows.map(row => {
+        const lineBadge = row.line.toLowerCase().includes('khs') ? 'badge-khs' : 'badge-sidel';
+        const cellsHtml = days.map(d => {
+            const iso = toIsoDateLocal(d);
+            const dayItems = row.itemsByDate[iso] || [];
+            const isWeekend = d.getDay() === 0 || d.getDay() === 6;
+            const isEmptyWeek = dayIsInEmptyWeek.get(iso);
+
+            if (dayItems.length > 0) {
+                const payloadIdx = cellPayloadStore.length;
+                cellPayloadStore.push({ iso, row, items: dayItems });
+
+                const firstItem = dayItems[0];
+                const typeTag = firstItem.typeIntervention.toLowerCase().includes('externe') ? 'EXT PLAN' : 'PRÉVENTIF';
+                const totalDurLabel = formatDuration(
+                    dayItems.reduce((sum, it) => sum + (Number(it.dureeMin) || 0), 0),
+                    true
+                );
+                const noteText = dayItems.length > 1
+                    ? `${dayItems.length} interventions`
+                    : (firstItem.anomalie || firstItem.technicien || firstItem.statut || 'Entretien');
+
+                const tooltipLines = dayItems.map(it =>
+                    `${iso} · ${it.line} · ${it.equipement} (${it.typeIntervention}) — ${formatDuration(it.dureeMin, true)} · Statut: ${it.statut} · Tech: ${it.technicien} · Resp: ${it.responsable}`
+                ).join('\n');
+
+                return `
+                    <td class="gantt-cell gantt-cell-planned" data-gantt-idx="${payloadIdx}" title="${escapeHtml(tooltipLines)}">
+                        <div class="gantt-bar-card">
+                            <span class="gantt-bar-type">${escapeHtml(typeTag)}</span>
+                            <span class="gantt-bar-dur">${escapeHtml(totalDurLabel)}</span>
+                            <span class="gantt-bar-note">${escapeHtml(noteText)}</span>
+                        </div>
+                    </td>
+                `;
+            }
+
+            const cls = isEmptyWeek ? 'gantt-cell-empty-week' : (isWeekend ? 'gantt-cell-weekend' : '');
+            return `<td class="gantt-cell ${cls}"></td>`;
+        }).join('');
+
+        return `
+            <tr>
+                <td class="gantt-sticky-col">
+                    <div class="d-flex align-items-center gap-1 mb-1">
+                        <span class="badge ${lineBadge} rounded-pill px-2 py-0" style="font-size: 0.68rem;">${escapeHtml(row.line)}</span>
+                        <span class="fw-bold text-truncate" style="font-size: 0.84rem;">${escapeHtml(row.equipement)}</span>
+                    </div>
+                    <div class="text-muted text-truncate" style="font-size: 0.72rem;">${escapeHtml(row.typeIntervention)}</div>
+                </td>
+                ${cellsHtml}
+            </tr>
+        `;
+    }).join('');
+
+    container.innerHTML = `
+        <table class="gantt-table">
+            <thead>
+                <tr>
+                    <th rowspan="2" class="gantt-sticky-col">
+                        <div class="gantt-tag-pill"><i class="bi bi-bar-chart-steps me-1"></i>GANTT</div>
+                        <div>Ligne / Équipement / Type</div>
+                    </th>
+                    ${weekHeadersHtml}
+                </tr>
+                <tr>
+                    ${dayHeadersHtml}
+                </tr>
+            </thead>
+            <tbody>
+                ${bodyRowsHtml}
+            </tbody>
+        </table>
+    `;
+
+    container.querySelectorAll('[data-gantt-idx]').forEach(cell => {
+        cell.addEventListener('click', () => {
+            const payload = cellPayloadStore[Number(cell.dataset.ganttIdx)];
+            if (!payload || !detailBar) return;
+            const detailsHtml = payload.items.map(it =>
+                `<div class="mb-1"><strong>${escapeHtml(it.equipement)}</strong> (${escapeHtml(it.line)}) — <em>${escapeHtml(it.typeIntervention)}</em> · Durée : <strong>${formatDuration(it.dureeMin, true)}</strong> · Statut : ${escapeHtml(it.statut)} · Tech : ${escapeHtml(it.technicien || '-')} · Resp : ${escapeHtml(it.responsable || '-')}${it.anomalie ? ` · Note : ${escapeHtml(it.anomalie)}` : ''}</div>`
+            ).join('');
+            detailBar.innerHTML = `<div class="fw-bold mb-1"><i class="bi bi-info-circle-fill me-1"></i>Détail de l'entretien préventif — ${payload.iso}</div>${detailsHtml}`;
+            detailBar.classList.remove('d-none');
+        });
+    });
 }
 
 // =====================================================================
@@ -1170,37 +1418,7 @@ function renderPlanifiesView() {
     document.getElementById('planEventCount').textContent = planData.length;
     document.getElementById('planSharePct').textContent = `${sharePct}%`;
 
-    const factor = state.unit === 'hour' ? (1 / 60) : 1;
-    const opMap = {};
-    planData.forEach(d => { opMap[d.cause] = (opMap[d.cause] || 0) + d.durationMin; });
-    const opEntries = Object.entries(opMap).sort((a, b) => b[1] - a[1]);
-
-    if (charts.planBar) charts.planBar.destroy();
-    charts.planBar = new Chart(document.getElementById('planifiesBarChart').getContext('2d'), {
-        type: 'bar',
-        data: {
-            labels: opEntries.map(e => e[0]),
-            datasets: [{ label: `Arrêts Planifiés (${state.unit === 'hour' ? 'h' : 'min'})`, data: opEntries.map(e => Number((e[1] * factor).toFixed(2))), backgroundColor: '#10B981', borderRadius: 8 }]
-        },
-        options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, grace: '15%' } } }
-    });
-
-    const machMap = {};
-    planData.forEach(d => {
-        const mName = normalizeMachineName(d.machine);
-        machMap[mName] = (machMap[mName] || 0) + d.durationMin;
-    });
-    const machEntries = Object.entries(machMap).sort((a, b) => b[1] - a[1]);
-
-    if (charts.planDoughnut) charts.planDoughnut.destroy();
-    charts.planDoughnut = new Chart(document.getElementById('planifiesDoughnutChart').getContext('2d'), {
-        type: 'doughnut',
-        data: {
-            labels: machEntries.map(e => e[0]),
-            datasets: [{ data: machEntries.map(e => Number((e[1] * factor).toFixed(2))), backgroundColor: ['#10B981', '#1677FF', '#6941C6', '#F59E0B', '#0A2E5A'] }]
-        },
-        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
-    });
+    renderPlannedGantt();
 
     const tbody = document.getElementById('planifiesTableBody');
     tbody.innerHTML = planData.length === 0
@@ -1483,23 +1701,36 @@ document.addEventListener('DOMContentLoaded', () => {
         refreshAllViews();
     });
 
-    // Événements du module GMAO
+    document.getElementById('gmaoType').addEventListener('change', updateGmaoFormVisibility);
+
+    document.getElementById('gmaoNewEntryBtn').addEventListener('click', () => {
+        resetGmaoForm(true);
+        document.getElementById('gmaoEquipement').focus();
+        showToast('Formulaire prêt pour une nouvelle saisie sur la même journée.');
+    });
+
+    document.getElementById('ganttTypeFilter').addEventListener('change', renderPlannedGantt);
+
     document.getElementById('gmaoForm').addEventListener('submit', async (e) => {
         e.preventDefault();
 
         const editId = document.getElementById('gmaoEditId').value;
         const dateVal = document.getElementById('gmaoDate').value;
+        const dateEndVal = document.getElementById('gmaoDateEnd').value || dateVal;
         const monthKey = dateVal.slice(0, 7);
+        const typeVal = document.getElementById('gmaoType').value;
+        const isPrev = isPlannedPreventiveType(typeVal);
         const toInput = document.getElementById('gmaoToHours');
 
         const newEntry = {
             id: editId || `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
             date: dateVal,
+            dateEnd: dateEndVal >= dateVal ? dateEndVal : dateVal,
             line: document.getElementById('gmaoLine').value,
             equipement: normalizeMachineName(document.getElementById('gmaoEquipement').value),
-            typeIntervention: document.getElementById('gmaoType').value,
-            anomalie: document.getElementById('gmaoAnomalie').value.trim(),
-            actionCorrective: document.getElementById('gmaoAction').value.trim(),
+            typeIntervention: typeVal,
+            anomalie: isPrev ? '' : document.getElementById('gmaoAnomalie').value.trim(),
+            actionCorrective: isPrev ? '' : document.getElementById('gmaoAction').value.trim(),
             statut: document.getElementById('gmaoStatut').value,
             responsable: document.getElementById('gmaoResponsable').value.trim(),
             dureeMin: Number(document.getElementById('gmaoDuree').value) || 0,
@@ -1537,7 +1768,7 @@ document.addEventListener('DOMContentLoaded', () => {
             state.monthFilter = monthKey;
             document.getElementById('filterMonth').value = monthKey;
             saveLocalCache(`Saisie GMAO (${currentMonthList.length} entrées)`);
-            resetGmaoForm();
+            resetGmaoForm(true);
             refreshAllViews();
             showToast(editId ? 'Intervention mise à jour.' : `Intervention enregistrée (${monthKey}).`);
         } catch (err) {
@@ -1546,7 +1777,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    document.getElementById('gmaoCancelEditBtn').addEventListener('click', resetGmaoForm);
+    document.getElementById('gmaoCancelEditBtn').addEventListener('click', () => resetGmaoForm(false));
     document.getElementById('filterGmaoStatut').addEventListener('change', renderGmaoView);
     document.getElementById('searchGmaoInput').addEventListener('input', renderGmaoView);
     document.getElementById('exportGmaoExcelBtn').addEventListener('click', exportGmaoToExcel);
@@ -1610,6 +1841,9 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     document.getElementById('triggerExcelBtn').addEventListener('click', () => document.getElementById('excelFileInput').click());
+    document.querySelectorAll('.trigger-excel-btn').forEach(btn => {
+        btn.addEventListener('click', () => document.getElementById('excelFileInput').click());
+    });
     document.getElementById('excelFileInput').addEventListener('change', (e) => {
         if (e.target.files && e.target.files[0]) {
             handleExcelImport(e.target.files[0]);
