@@ -35,9 +35,7 @@
 
     <div class="sidebar-overlay" id="sidebarOverlay"></div>
 
-    <!-- =====================================================================
-         MENU LATÉRAL GAUCHE
-         ===================================================================== -->
+    <!-- MENU LATÉRAL GAUCHE -->
     <aside class="sidebar" id="sidebar">
         <div class="sidebar-header">
             <div class="brand-badge">SK</div>
@@ -109,9 +107,7 @@
         </div>
     </aside>
 
-    <!-- =====================================================================
-         ZONE PRINCIPALE DE CONTENU
-         ===================================================================== -->
+    <!-- ZONE PRINCIPALE DE CONTENU -->
     <main class="main-wrapper">
 
         <section class="hero-banner">
@@ -211,9 +207,7 @@
             </div>
         </section>
 
-        <!-- =================================================================
-             VUE 1 : SYNTHÈSE & KPI
-             ================================================================= -->
+        <!-- VUE 1 : SYNTHÈSE & KPI -->
         <div id="view-synthese" class="dashboard-view">
             <div class="row g-3 mb-3" id="kpiCardsRow">
                 <div class="col-sm-6 col-xl-3">
@@ -377,16 +371,17 @@
             </div>
         </div>
 
-        <!-- =================================================================
-             VUE : SAISIE GMAO
-             ================================================================= -->
+        <!-- VUE : SAISIE GMAO -->
         <div id="view-gmao" class="dashboard-view d-none">
             <div class="dashboard-card mb-4">
                 <div class="card-royal-banner">
                     <div>
                         <h2 class="section-heading"><i class="bi bi-pencil-square me-2"></i>Saisie des Interventions & Arrêts Machine</h2>
                     </div>
-                    <div class="d-flex align-items-center gap-2">
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <button type="button" class="btn btn-warning btn-sm fw-bold rounded-3 text-dark" id="gmaoNewEntryBtn">
+                            <i class="bi bi-plus-circle-fill me-1"></i>Nouvelle saisie
+                        </button>
                         <span class="badge rounded-pill px-3 py-2" style="background: rgba(255,255,255,0.18); color: #FFFFFF;" id="gmaoFormModeBadge">Nouvelle saisie</span>
                         <button type="button" class="btn btn-light btn-sm fw-semibold rounded-3" id="exportGmaoExcelBtn">
                             <i class="bi bi-file-earmark-arrow-down me-1"></i>Exporter Excel
@@ -443,13 +438,13 @@
                             </select>
                         </div>
 
-                        <div class="col-md-6">
+                        <div class="col-md-6" id="gmaoAnomalieGroup">
                             <label for="gmaoAnomalie" class="filter-label">Anomalie *</label>
                             <textarea id="gmaoAnomalie" class="form-control" rows="2" placeholder="Décrire l'anomalie..." required></textarea>
                         </div>
 
-                        <div class="col-md-6">
-                            <label for="gmaoAction" class="filter-label">Action corrective *</label>
+                        <div class="col-md-6" id="gmaoActionGroup">
+                            <label for="gmaoAction" class="filter-label">Action corrective / Cause *</label>
                             <textarea id="gmaoAction" class="form-control" rows="2" placeholder="Décrire l'action corrective..." required></textarea>
                         </div>
 
@@ -457,11 +452,12 @@
                             <label for="gmaoDuree" class="filter-label">Durée (min) *</label>
                             <input type="number" id="gmaoDuree" class="form-control" min="0" step="any" placeholder="Ex: 45" required>
                         </div>
-                        <!-- À placer dans #gmaoForm, juste après le champ gmaoDuree -->
-<div class="col-md-4 col-lg-2">
-    <label for="gmaoToHours" class="filter-label">TO / Postes (h) <span class="text-primary">2027</span></label>
-    <input type="number" id="gmaoToHours" class="form-control" min="0" step="any" placeholder="Ex: 8">
-</div>
+
+                        <div class="col-md-4 col-lg-2">
+                            <label for="gmaoToHours" class="filter-label">TO / Postes (h) <span class="text-primary">2027</span></label>
+                            <input type="number" id="gmaoToHours" class="form-control" min="0" step="any" placeholder="Ex: 8">
+                        </div>
+
                         <div class="col-md-4 col-lg-2">
                             <label for="gmaoStatut" class="filter-label">Statut *</label>
                             <select id="gmaoStatut" class="form-select" required>
@@ -482,14 +478,14 @@
                             </select>
                         </div>
 
-                        <div class="col-md-6 col-lg-3">
-                            <label for="gmaoResponsable" class="filter-label">Responsable *</label>
-                            <input type="text" id="gmaoResponsable" class="form-control" placeholder="Nom du responsable" required>
-                        </div>
-
-                        <div class="col-md-6 col-lg-3">
+                        <div class="col-md-6 col-lg-4">
                             <label for="gmaoTechnicien" class="filter-label">Technicien *</label>
                             <input type="text" id="gmaoTechnicien" class="form-control" placeholder="Nom du technicien" required>
+                        </div>
+
+                        <div class="col-md-6 col-lg-4">
+                            <label for="gmaoResponsable" class="filter-label">Responsable *</label>
+                            <input type="text" id="gmaoResponsable" class="form-control" placeholder="Nom du responsable" required>
                         </div>
 
                         <div class="col-12 d-flex flex-wrap align-items-center justify-content-between gap-3 pt-2">
@@ -538,7 +534,7 @@
                                 <th>Équipement</th>
                                 <th>Type d'intervention</th>
                                 <th>Anomalie / Action</th>
-                                <th>Responsable / Tech.</th>
+                                <th>Technicien / Responsable</th>
                                 <th>Priorité</th>
                                 <th>Statut</th>
                                 <th class="text-center">Arrêt Prod.</th>
@@ -552,9 +548,7 @@
             </div>
         </div>
 
-        <!-- =================================================================
-             VUE 2 : ARRÊTS INTERNES (PARETO)
-             ================================================================= -->
+        <!-- VUE 2 : ARRÊTS INTERNES (PARETO) -->
         <div id="view-internes" class="dashboard-view d-none">
             <div class="dashboard-card mb-4" style="border-left: 5px solid var(--industrial-blue);">
                 <div class="row align-items-center g-3">
@@ -630,12 +624,10 @@
             </div>
         </div>
 
-        <!-- =================================================================
-             VUE 3 : ARRÊTS HORS TIRAGE
-             ================================================================= -->
+        <!-- VUE 3 : ARRÊTS HORS TIRAGE -->
         <div id="view-hors-tirage" class="dashboard-view d-none">
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-                <h2 class="section-heading mb-0">Arrêts Hors Tirage</h2>
+                <h2 class="section-heading mb-0">Arrêts Hors Tirage (dont Interventions Externes)</h2>
                 <button type="button" class="btn btn-sm btn-excel-inline trigger-excel-btn">
                     <i class="bi bi-file-earmark-excel-fill me-1"></i>Injecter Excel
                 </button>
@@ -710,12 +702,10 @@
             </div>
         </div>
 
-        <!-- =================================================================
-             VUE 4 : ARRÊTS PLANIFIÉS
-             ================================================================= -->
+        <!-- VUE 4 : ARRÊTS PLANIFIÉS (GANTT PLEINE LARGEUR, SANS GRAPHIQUES) -->
         <div id="view-planifies" class="dashboard-view d-none">
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-                <h2 class="section-heading mb-0">Arrêts Planifiés</h2>
+                <h2 class="section-heading mb-0">Arrêts Planifiés & Planning Préventif (Gantt)</h2>
                 <button type="button" class="btn btn-sm btn-excel-inline trigger-excel-btn">
                     <i class="bi bi-file-earmark-excel-fill me-1"></i>Injecter Excel
                 </button>
@@ -742,31 +732,29 @@
                 </div>
             </div>
 
-            <div class="row g-3 mb-4">
-                <div class="col-lg-7">
-                    <div class="dashboard-card">
-                        <div class="card-royal-banner">
-                            <div>
-                                <h2 class="section-heading">Répartition des Arrêts Planifiés par Cause</h2>
-                            </div>
-                        </div>
-                        <div class="chart-container">
-                            <canvas id="planifiesBarChart"></canvas>
-                        </div>
+            <div class="dashboard-card mb-4">
+                <div class="card-royal-banner">
+                    <div>
+                        <h2 class="section-heading"><i class="bi bi-calendar-week me-2"></i>Diagramme de Gantt — Arrêts Planifiés (Préventif)</h2>
+                        <p class="section-sub">Semaines sans planifié en rouge · Carreaux verts avec label détaillé de l'entretien préventif</p>
+                    </div>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <select id="ganttTypeFilter" class="form-select form-select-sm" style="width: auto; min-width: 230px;">
+                            <option value="ALL">Tout le préventif / planifiable</option>
+                            <option value="Entretien préventif">Entretien préventif</option>
+                            <option value="Intervention externe planifiable">Intervention externe planifiable</option>
+                        </select>
+                        <span class="badge rounded-pill px-3 py-2" style="background: rgba(22, 163, 74, 0.25); color: #DCFCE7;">
+                            <span class="gantt-legend-swatch me-1"></span> Planifié / Préventif
+                        </span>
+                        <span class="badge rounded-pill px-3 py-2" style="background: rgba(220, 38, 38, 0.28); color: #FEE2E2;">
+                            <span class="gantt-legend-swatch-red me-1"></span> Semaine sans planifié
+                        </span>
                     </div>
                 </div>
-                <div class="col-lg-5">
-                    <div class="dashboard-card">
-                        <div class="card-royal-banner">
-                            <div>
-                                <h2 class="section-heading">Arrêts Planifiés par Machine</h2>
-                            </div>
-                        </div>
-                        <div class="chart-container">
-                            <canvas id="planifiesDoughnutChart"></canvas>
-                        </div>
-                    </div>
-                </div>
+
+                <div class="gantt-wrapper" id="plannedGanttContainer"></div>
+                <div class="gantt-detail-bar mt-3 d-none" id="ganttSelectedDetail"></div>
             </div>
 
             <div class="dashboard-card">
@@ -791,9 +779,7 @@
 
     </main>
 
-    <!-- =====================================================================
-         FENÊTRE MODALE : CALCULER LES KPIs ET SAISIR
-         ===================================================================== -->
+    <!-- FENÊTRE MODALE : CALCULER LES KPIs ET SAISIR -->
     <div class="modal fade" id="kpiModal" tabindex="-1" aria-labelledby="kpiModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content shadow-lg">
