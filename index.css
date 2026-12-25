@@ -230,47 +230,50 @@ body {
     box-shadow: 0 10px 28px rgba(7, 34, 66, 0.22);
 }
 
-/* Voile bleu qui fond les 4 bords de l'image dans le hero-banner */
+/* Fondu radial + bords pleins pour effacer totalement le cadre de l'image */
 .hero-banner::before {
     content: "";
     position: absolute;
     inset: 0;
     background:
+        radial-gradient(
+            ellipse 24% 72% at 61% 52%,
+            rgba(7, 34, 66, 0) 0%,
+            rgba(7, 34, 66, 0.18) 58%,
+            rgba(7, 34, 66, 0.88) 88%,
+            #072242 100%
+        ),
         linear-gradient(
             90deg,
             #072242 0%,
-            #072242 35%,
-            rgba(7, 34, 66, 0.45) 45%,
-            rgba(11, 49, 94, 0) 54%,
+            #072242 38%,
+            rgba(7, 34, 66, 0.35) 49%,
+            rgba(11, 49, 94, 0) 56%,
             rgba(11, 49, 94, 0) 72%,
-            rgba(11, 49, 94, 0.65) 81%,
+            rgba(11, 49, 94, 0.75) 82%,
             #0B315E 92%,
             #10427C 100%
         ),
         linear-gradient(
             180deg,
             #072242 0%,
-            rgba(7, 34, 66, 0.55) 10%,
-            rgba(7, 34, 66, 0) 24%,
-            rgba(11, 49, 94, 0) 80%,
-            rgba(7, 34, 66, 0.85) 95%,
+            rgba(7, 34, 66, 0.35) 14%,
+            rgba(7, 34, 66, 0) 32%,
+            rgba(11, 49, 94, 0) 78%,
+            rgba(7, 34, 66, 0.92) 97%,
             #072242 100%
         );
     pointer-events: none;
     z-index: 2;
 }
 
+/* Image pleine largeur du bandeau avec la bouteille calée à 61% et chaussures visibles */
 .hero-banner::after {
     content: "";
     position: absolute;
-    top: 12px;
-    bottom: 12px;
-    /* Glissée un peu plus vers la pastille, sans toucher "Ksiba" */
-    left: 61%;
-    transform: translateX(-50%);
-    width: min(52vw, 680px);
-    background: url("./Designer-_8_.jpeg") no-repeat center bottom / contain;
-    opacity: 0.62;
+    inset: 12px 0;
+    background: url("./Designer-_8_.jpeg") no-repeat 61% bottom / auto 94%;
+    opacity: 0.65;
     pointer-events: none;
     z-index: 1;
 }
