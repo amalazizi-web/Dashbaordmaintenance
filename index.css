@@ -1,32 +1,29 @@
 /* =====================================================================
    1. VARIABLES DE COULEURS (CHARTE GRAPHIQUE SAFIA KSIBA)
-   Définir les couleurs ici permet de les réutiliser partout facilement.
    ===================================================================== */
 :root {
-    --navy-deep: #061E3A;        /* Bleu marine très foncé (menu gauche et titres) */
-    --petrol-blue: #0A2E5A;      /* Bleu pétrole (en-têtes de tableaux et cartes) */
-    --royal-mid: #12529C;        /* Bleu royal intermédiaire */
-    --industrial-blue: #1366D6;  /* Bleu principal des boutons actifs */
-    --industrial-hover: #0F53B2; /* Bleu plus foncé au survol de la souris */
-    --electric-blue: #1677FF;    /* Bleu vif pour les pannes machines et MTTR */
-    --vivid-purple: #6941C6;     /* Violet pour la disponibilité et micro-arrêts */
-    --emerald-green: #16A34A;    /* Vert pour le MTBF et l'import Excel */
-    --teal-planned: #10B981;     /* Vert émeraude pour les arrêts planifiés */
-    --amber-orange: #F59E0B;     /* Orange pour les arrêts hors tirage et alertes */
-    --light-blue: #DCE8F8;       /* Bleu très clair pour les fonds doux */
-    --bg-slate: #EEF3F9;         /* Couleur de fond générale de la page */
-    --card-border: #DCE5F0;      /* Couleur des bordures fines */
-    --white: #FFFFFF;            /* Blanc pur */
-    --slate-gray: #5B6B82;       /* Gris bleuté pour les sous-titres */
-    --sidebar-width: 280px;      /* Largeur fixe du menu de gauche */
+    --navy-deep: #061E3A;
+    --petrol-blue: #0A2E5A;
+    --royal-mid: #12529C;
+    --industrial-blue: #1366D6;
+    --industrial-hover: #0F53B2;
+    --electric-blue: #1677FF;
+    --vivid-purple: #6941C6;
+    --emerald-green: #16A34A;
+    --teal-planned: #10B981;
+    --amber-orange: #F59E0B;
+    --light-blue: #DCE8F8;
+    --bg-slate: #EEF3F9;
+    --card-border: #DCE5F0;
+    --white: #FFFFFF;
+    --slate-gray: #5B6B82;
+    --sidebar-width: 280px;
 }
 
-/* Règle globale pour éviter que les bordures ne déforment la largeur des blocs */
 * {
     box-sizing: border-box;
 }
 
-/* Style général du corps de la page */
 body {
     font-family: 'Inter', sans-serif;
     background-color: var(--bg-slate);
@@ -61,7 +58,6 @@ body {
     gap: 0.85rem;
 }
 
-/* Logo carré "SK" en haut à gauche */
 .brand-badge {
     width: 44px;
     height: 44px;
@@ -92,7 +88,6 @@ body {
     font-weight: 700;
 }
 
-/* Boutons de navigation du menu gauche */
 .sidebar-link {
     display: flex;
     align-items: center;
@@ -117,7 +112,6 @@ body {
     color: var(--white);
 }
 
-/* Onglet actuellement sélectionné */
 .sidebar-link.active {
     background: linear-gradient(90deg, var(--industrial-blue) 0%, #1E78EA 100%);
     color: var(--white);
@@ -129,7 +123,6 @@ body {
     font-size: 1.15rem;
 }
 
-/* Bas du menu gauche (Boutons Saisie KPI & Import Excel) */
 .sidebar-footer {
     padding: 1.1rem;
     background-color: rgba(0, 0, 0, 0.24);
@@ -183,6 +176,21 @@ body {
     transform: translateY(-1px);
 }
 
+.btn-excel-inline {
+    background-color: var(--emerald-green);
+    color: var(--white);
+    border: none;
+    border-radius: 10px;
+    font-weight: 600;
+    padding: 0.4rem 0.85rem;
+    transition: all 0.2s ease;
+}
+
+.btn-excel-inline:hover {
+    background-color: #138A3E;
+    color: var(--white);
+}
+
 .btn-template-link {
     color: #B6CAE8;
     font-size: 0.78rem;
@@ -201,7 +209,7 @@ body {
    3. ZONE PRINCIPALE À DROITE & BANNIÈRE D'EN-TÊTE (HERO)
    ===================================================================== */
 .main-wrapper {
-    margin-left: var(--sidebar-width); /* Laisse la place au menu gauche */
+    margin-left: var(--sidebar-width);
     min-height: 100vh;
     padding: 1.5rem 1.75rem 3rem;
     transition: margin-left 0.3s ease;
@@ -221,7 +229,6 @@ body {
     box-shadow: 0 10px 28px rgba(7, 34, 66, 0.22);
 }
 
-/* Visuel élargi sur la partie droite-centrale, fondu sans bordure dure */
 .hero-banner::after {
     content: "";
     position: absolute;
@@ -229,18 +236,29 @@ body {
     right: clamp(160px, 18vw, 270px);
     bottom: -6px;
     width: clamp(360px, 40vw, 560px);
-    background-image: url("./Designer-_8_.jpeg");
-    background-repeat: no-repeat;
-    background-position: center center;
-    background-size: contain;
-    opacity: 0.92;
+    background: url("./Designer\ \(8\).png") no-repeat center center / contain;
+    opacity: 0.96;
     mix-blend-mode: lighten;
-    -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.6) 20%, #000 50%, rgba(0,0,0,0.6) 85%, transparent 100%);
-    mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.6) 20%, #000 50%, rgba(0,0,0,0.6) 85%, transparent 100%);
+    -webkit-mask-image: linear-gradient(
+        90deg,
+        rgba(0, 0, 0, 0) 0%,
+        rgba(0, 0, 0, 0.55) 16%,
+        #000000 45%,
+        #000000 84%,
+        rgba(0, 0, 0, 0) 100%
+    );
+    mask-image: linear-gradient(
+        90deg,
+        rgba(0, 0, 0, 0) 0%,
+        rgba(0, 0, 0, 0.55) 16%,
+        #000000 45%,
+        #000000 84%,
+        rgba(0, 0, 0, 0) 100%
+    );
     pointer-events: none;
     z-index: 0;
 }
-/* Garde le titre, les badges et le bloc période nets au premier plan */
+
 .hero-banner > * {
     position: relative;
     z-index: 1;
@@ -279,17 +297,14 @@ body {
     color: #FFFFFF;
 }
 
-/* Tablette & mobile */
 @media (max-width: 991.98px) {
     .hero-banner {
         min-height: 250px;
         padding: 1.6rem 1.4rem;
     }
-
     .hero-title {
         font-size: 1.55rem;
     }
-
     .hero-banner::after {
         right: 12px;
         width: 220px;
@@ -298,7 +313,7 @@ body {
 }
 
 /* =====================================================================
-   4. BARRE DE FILTRES (LIGNE, MOIS, CALENDRIER, UNITÉ DE TEMPS)
+   4. BARRE DE FILTRES
    ===================================================================== */
 .filter-bar {
     background-color: var(--white);
@@ -357,7 +372,6 @@ body {
     height: 100%;
 }
 
-/* Bandeau bleu royal en haut des cartes de graphiques */
 .card-royal-banner {
     background: linear-gradient(90deg, #0A2E5A 0%, #12529C 100%);
     color: var(--white);
@@ -383,7 +397,6 @@ body {
     font-size: 0.78rem;
 }
 
-/* Cartes individuelles des indicateurs KPI */
 .kpi-card {
     background: linear-gradient(180deg, #FFFFFF 0%, #F9FBFF 100%);
     border-radius: 16px;
@@ -404,8 +417,8 @@ body {
 .kpi-card.kpi-purple { border-top-color: var(--vivid-purple); }
 .kpi-card.kpi-warning { border-top-color: var(--amber-orange); }
 .kpi-card.kpi-slate { border-top-color: var(--electric-blue); }
+.kpi-card.kpi-cyan { border-top-color: #0891B2; }
 
-/* Classe appliquée automatiquement si la maintenance corrective dépasse 25% */
 .kpi-card.kpi-alert-red {
     background: linear-gradient(180deg, #FFF5F5 0%, #FFE4E6 100%) !important;
     border-color: #FCA5A5 !important;
@@ -460,7 +473,6 @@ body {
     margin-bottom: 1rem;
 }
 
-/* Badges colorés selon le type d'arrêt et la ligne */
 .badge-interne { background-color: rgba(22, 119, 255, 0.14); color: var(--electric-blue); font-weight: 600; }
 .badge-externe { background-color: rgba(245, 158, 11, 0.16); color: #B45309; font-weight: 600; }
 .badge-micro   { background-color: rgba(105, 65, 198, 0.14); color: var(--vivid-purple); font-weight: 600; }
@@ -500,7 +512,6 @@ body {
     background-color: rgba(220, 232, 248, 0.45);
 }
 
-/* Hauteurs des conteneurs de graphiques */
 .chart-container    { position: relative; height: 330px; width: 100%; }
 .chart-container-lg { position: relative; height: 380px; width: 100%; }
 
@@ -557,7 +568,40 @@ body {
     color: var(--navy-deep);
 }
 
-/* Adaptation pour écrans mobiles (< 992px) */
+/* =====================================================================
+   8. MODULE GMAO
+   ===================================================================== */
+.gmao-checkbox-box {
+    background-color: #FEF2F2;
+    border: 1px solid #FECACA;
+    border-radius: 12px;
+    padding: 0.65rem 1rem 0.65rem 2.25rem;
+    display: inline-flex;
+    align-items: center;
+}
+
+.gmao-checkbox-box .form-check-input {
+    width: 1.15rem;
+    height: 1.15rem;
+    margin-top: 0;
+    cursor: pointer;
+}
+
+.gmao-checkbox-box .form-check-input:checked {
+    background-color: #DC2626;
+    border-color: #DC2626;
+}
+
+.badge-statut-cloture { background-color: rgba(22, 163, 74, 0.15); color: #15803D; font-weight: 700; }
+.badge-statut-encours { background-color: rgba(245, 158, 11, 0.16); color: #B45309; font-weight: 700; }
+.badge-statut-bloque  { background-color: rgba(220, 38, 38, 0.15); color: #B91C1C; font-weight: 700; }
+
+.badge-prio-planifiable { background-color: rgba(16, 185, 129, 0.14); color: #047857; font-weight: 600; }
+.badge-prio-moyen       { background-color: rgba(22, 119, 255, 0.14); color: #1D4ED8; font-weight: 600; }
+.badge-prio-urgent      { background-color: rgba(245, 158, 11, 0.18); color: #B45309; font-weight: 700; }
+.badge-prio-critique    { background-color: rgba(234, 88, 12, 0.18); color: #C2410C; font-weight: 700; }
+.badge-prio-tres-elevee { background-color: rgba(220, 38, 38, 0.18); color: #991B1B; font-weight: 700; }
+
 .mobile-topbar {
     display: none;
     background-color: var(--navy-deep);
