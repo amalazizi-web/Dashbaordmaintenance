@@ -230,7 +230,7 @@ body {
     box-shadow: 0 10px 28px rgba(7, 34, 66, 0.22);
 }
 
-/* Fondu complet des 4 bords (surtout à droite avant la pastille) */
+/* Fondu léger des bords extrêmes pour garder le texte et la pastille lisibles */
 .hero-banner::before {
     content: "";
     position: absolute;
@@ -239,46 +239,37 @@ body {
         linear-gradient(
             90deg,
             #072242 0%,
-            #072242 48%,
-            rgba(7, 34, 66, 0.65) 56%,
+            #072242 44%,
+            rgba(7, 34, 66, 0.55) 53%,
             rgba(11, 49, 94, 0) 64%,
-            rgba(11, 49, 94, 0) 76%,
-            rgba(16, 66, 124, 0.72) 86%,
-            #10427C 95%,
+            rgba(11, 49, 94, 0) 79%,
+            rgba(16, 66, 124, 0.65) 90%,
             #10427C 100%
-        ),
-        linear-gradient(
-            180deg,
-            #072242 0%,
-            rgba(7, 34, 66, 0.25) 14%,
-            rgba(11, 49, 94, 0) 82%,
-            rgba(7, 34, 66, 0.88) 98%,
-            #072242 100%
         );
     pointer-events: none;
     z-index: 2;
 }
 
-/* Image légèrement reculée vers la droite et masquée sur les bords gauche/droit/bas */
+/* Fusion + coup d'éclat + suppression du cadre rectangulaire */
 .hero-banner::after {
     content: "";
     position: absolute;
-    inset: 10px 0;
-    background: url("./Designer-_8_.jpeg") no-repeat 68% bottom / auto 94%;
-    opacity: 0.78;
-    -webkit-mask-image: linear-gradient(
-        90deg,
-        transparent 48%,
-        #000 58%,
-        #000 78%,
-        transparent 92%
+    inset: 0;
+    background: url("./Designer-_8_.jpeg") no-repeat 65% bottom / auto 95%;
+    opacity: 0.96;
+    mix-blend-mode: lighten;
+    filter: contrast(1.14) saturate(1.2) brightness(1.05);
+    -webkit-mask-image: radial-gradient(
+        ellipse 38% 72% at 64% 54%,
+        #000 50%,
+        rgba(0, 0, 0, 0.45) 76%,
+        transparent 100%
     );
-    mask-image: linear-gradient(
-        90deg,
-        transparent 48%,
-        #000 58%,
-        #000 78%,
-        transparent 92%
+    mask-image: radial-gradient(
+        ellipse 38% 72% at 64% 54%,
+        #000 50%,
+        rgba(0, 0, 0, 0.45) 76%,
+        transparent 100%
     );
     pointer-events: none;
     z-index: 1;
