@@ -29,7 +29,6 @@ const STORAGE_KEYS = {
     SOURCE_LABEL: 'safia_ksiba_source_label_v1'
 };
 
-// Listes exactes des équipements par ligne
 const LINE_EQUIPMENTS = {
     Sidel: [
         'SOUFFLEUSE SIDEL SBO 14 N° 11160',
@@ -86,10 +85,16 @@ let charts = {
     htCause: null
 };
 
+function normalizePoste(rawPoste) {
+    const p = String(rawPoste || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+    if (p.includes('apres') || p.includes('pm') || p.includes('soir')) return 'Après-midi';
+    if (p.includes('nuit')) return 'Nuit';
+    return 'Matin';
+}
+
 function normalizeMachineName(rawMachine) {
     const original = String(rawMachine || '').replace(/\s+/g, ' ').trim();
-    if (!original) return 'Machine non précisée';
-    return original;
+    return original || 'Machine non précisée';
 }
 
 function getLineKey(lineValue) {
@@ -142,13 +147,19 @@ function isPlannedPreventiveType(gmaoType) {
 
 function isExternalInterventionType(gmaoType) {
     const t = String(gmaoType || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    return t.includes('externe');
+    return t.includes('externe') || t.includes('hors');
+}
+
+function isCorrectiveType(gmaoType) {
+    const t = String(gmaoType || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return t.includes('correctif');
 }
 
 function mapGmaoTypeToStopType(gmaoType) {
+    if (isExternalInterventionType(gmaoType)) return 'Arrêt hors tirage';
+    if (isCorrectiveType(gmaoType)) return 'Panne machine';
     const t = String(gmaoType || '').toLowerCase();
     if (t.includes('préventif') || t.includes('planifiable') || t.includes('électrique')) return 'Arrêt planifié';
-    if (t.includes('externe')) return 'Arrêt hors tirage';
     return 'Panne machine';
 }
 
@@ -164,7 +175,9 @@ function isClosedStatus(statut) {
 }
 
 function isCorrectiveClosed(entry) {
-    return String(entry.typeIntervention || '').toLowerCase().includes('correctif') && isClosedStatus(entry.statut);
+    return !isExternalInterventionType(entry.typeIntervention)
+        && isCorrectiveType(entry.typeIntervention)
+        && isClosedStatus(entry.statut);
 }
 
 function escapeHtml(text) {
@@ -186,13 +199,30 @@ function toIsoDateLocal(dateObj) {
 
 function updateGmaoFormVisibility() {
     const typeVal = document.getElementById('gmaoType')?.value || '';
-    const hideFields = isPlannedPreventiveType(typeVal);
-    document.getElementById('gmaoAnomalieGroup')?.classList.toggle('d-none', hideFields);
-    document.getElementById('gmaoActionGroup')?.classList.toggle('d-none', hideFields);
+    const isPlannedPrev = isPlannedPreventiveType(typeVal);
+    const isExternal = isExternalInterventionType(typeVal);
+
+    const hideAnomalie = isPlannedPrev && !isExternal;
+    document.getElementById('gmaoAnomalieGroup')?.classList.toggle('d-none', hideAnomalie);
+
+    const actionGroup = document.getElementById('gmaoActionGroup');
+    const actionLabel = document.getElementById('gmaoActionLabel');
+    actionGroup?.classList.remove('d-none');
+
     const a = document.getElementById('gmaoAnomalie');
     const c = document.getElementById('gmaoAction');
-    if (a) { a.required = !hideFields; if (hideFields) a.value = ''; }
-    if (c) { c.required = !hideFields; if (hideFields) c.value = ''; }
+    if (a) {
+        a.required = !hideAnomalie;
+        if (hideAnomalie) a.value = '';
+    }
+    if (c) {
+        c.required = true;
+        if (actionLabel) {
+            actionLabel.textContent = isPlannedPrev
+                ? 'Action / Titrage (ce qui est fait) *'
+                : 'Action corrective / Titrage *';
+        }
+    }
 }
 
 function saveLocalCache(sourceLabelText) {
@@ -213,7 +243,7 @@ function loadLocalCache() {
         if (savedKpis) state.monthlyKpis = JSON.parse(savedKpis) || {};
         if (savedStoppages) state.stoppages = JSON.parse(savedStoppages) || [];
         if (savedGmao) {
-            state.gmaoEntries = JSON.parse(savedGmao) || [];
+            state.gmaoEntries = (JSON.parse(savedGmao) || []).map(e => ({ ...e, poste: normalizePoste(e.poste) }));
             gmaoByMonth = {};
             state.gmaoEntries.forEach(entry => {
                 const mKey = (entry.date || '2027-01-01').slice(0, 7);
@@ -229,15 +259,20 @@ function rebuildAllListsFromMaps() {
     const mergedStoppages = [];
     Object.entries(stoppagesByMonth).forEach(([monthKey, items]) => {
         if (!Array.isArray(items)) return;
-        items.forEach(item => mergedStoppages.push({
-            date: item.date || `${monthKey}-01`,
-            line: item.line || 'Sidel',
-            machine: normalizeMachineName(item.machine),
-            durationMin: Number(item.durationMin) || 0,
-            type: normalizeStopType(item.type),
-            cause: item.cause || 'Non spécifiée',
-            source: 'excel'
-        }));
+        items.forEach(item => {
+            const normType = normalizeStopType(item.type);
+            mergedStoppages.push({
+                date: item.date || `${monthKey}-01`,
+                poste: normalizePoste(item.poste),
+                line: item.line || 'Sidel',
+                machine: normalizeMachineName(item.machine),
+                durationMin: Number(item.durationMin) || 0,
+                type: normType,
+                cause: item.cause || 'Non spécifiée',
+                action: item.action || '',
+                source: 'excel'
+            });
+        });
     });
 
     const mergedGmao = [];
@@ -248,6 +283,7 @@ function rebuildAllListsFromMaps() {
                 id: item.id || `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
                 date: item.date || `${monthKey}-01`,
                 dateEnd: item.dateEnd || item.date || `${monthKey}-01`,
+                poste: normalizePoste(item.poste),
                 line: item.line || 'Sidel',
                 equipement: String(item.equipement || '').trim() || 'Équipement non précisé',
                 typeIntervention: item.typeIntervention || 'Entretien correctif',
@@ -263,16 +299,25 @@ function rebuildAllListsFromMaps() {
                 createdAt: item.createdAt || Date.now()
             };
             mergedGmao.push(cleanItem);
+
             const isExternal = isExternalInterventionType(cleanItem.typeIntervention);
             const isPlanned = isPlannedPreventiveType(cleanItem.typeIntervention);
-            if ((cleanItem.arretProduction && cleanItem.dureeMin > 0) || isPlanned || isExternal) {
+            const isCorrective = isCorrectiveType(cleanItem.typeIntervention);
+
+            if ((cleanItem.arretProduction && cleanItem.dureeMin > 0) || isPlanned || isExternal || isCorrective) {
+                const stopType = isExternal
+                    ? 'Arrêt hors tirage'
+                    : mapGmaoTypeToStopType(cleanItem.typeIntervention);
+
                 mergedStoppages.push({
                     date: cleanItem.date,
+                    poste: cleanItem.poste,
                     line: cleanItem.line,
                     machine: cleanItem.equipement,
                     durationMin: cleanItem.dureeMin,
-                    type: isExternal ? 'Arrêt hors tirage' : mapGmaoTypeToStopType(cleanItem.typeIntervention),
-                    cause: cleanItem.anomalie || cleanItem.typeIntervention,
+                    type: stopType,
+                    cause: cleanItem.anomalie || cleanItem.actionCorrective || cleanItem.typeIntervention,
+                    action: cleanItem.actionCorrective || '',
                     source: 'gmao'
                 });
             }
@@ -358,10 +403,14 @@ function computeKpis2026(params) {
 
 function computeKpis2027FromGmao(entries) {
     let toHours = 0;
-    const seen = new Set();
+    const seenPoste = new Set();
     entries.forEach(e => {
-        const key = `${e.date}__${e.line}`;
-        if ((Number(e.toHours) || 0) > 0 && !seen.has(key)) { seen.add(key); toHours += Number(e.toHours); }
+        const poste = normalizePoste(e.poste);
+        const key = `${e.date}__${e.line}__${poste}`;
+        if ((Number(e.toHours) || 0) > 0 && !seenPoste.has(key)) {
+            seenPoste.add(key);
+            toHours += Number(e.toHours);
+        }
     });
     const toMin = toHours * 60;
     const corrClosed = entries.filter(isCorrectiveClosed);
@@ -395,15 +444,18 @@ function showToast(message) {
 }
 
 function normalizeStopType(rawType) {
-    const t = String(rawType || '').toLowerCase().trim();
-    if (t.includes('planif')) return 'Arrêt planifié';
-    if (t.includes('hors') || t.includes('extern')) return 'Arrêt hors tirage';
+    const t = String(rawType || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+    if (t.includes('externe') || t.includes('hors')) return 'Arrêt hors tirage';
+    if (t.includes('correctif') || t.includes('panne')) return 'Panne machine';
+    if (t.includes('planif') || t.includes('preventif')) return 'Arrêt planifié';
     if (t.includes('micro')) return 'Micro-arrêt';
-    if (t.includes('panne')) return 'Panne machine';
     return 'Autre arrêt interne';
 }
 
-function isParetoMachineBreakdown(type) { return type === 'Panne machine'; }
+function isParetoMachineBreakdown(type) {
+    const norm = normalizeStopType(type);
+    return norm === 'Panne machine' || isCorrectiveType(type);
+}
 
 function getTypeBadgeClass(type) {
     switch (type) {
@@ -589,9 +641,11 @@ function getPrioriteBadgeClass(prio) {
 function resetGmaoForm(keepCurrentDate = false) {
     const previousDate = document.getElementById('gmaoDate').value;
     const currentLine = document.getElementById('gmaoLine').value || 'Sidel';
+    const currentPoste = document.getElementById('gmaoPoste').value || 'Matin';
     document.getElementById('gmaoForm').reset();
     document.getElementById('gmaoEditId').value = '';
     document.getElementById('gmaoLine').value = currentLine;
+    document.getElementById('gmaoPoste').value = currentPoste;
     populateEquipementOptions(currentLine, '');
     document.getElementById('gmaoFormModeBadge').innerHTML = '<i class="bi bi-plus-circle me-1"></i>Nouvelle saisie';
     document.getElementById('gmaoSubmitBtnText').textContent = "Enregistrer l'arrêt";
@@ -606,12 +660,13 @@ function startEditGmaoEntry(entryId) {
     document.getElementById('gmaoEditId').value = entry.id;
     document.getElementById('gmaoDate').value = entry.date;
     document.getElementById('gmaoDateEnd').value = entry.dateEnd || '';
+    document.getElementById('gmaoPoste').value = normalizePoste(entry.poste);
     document.getElementById('gmaoLine').value = entry.line;
     populateEquipementOptions(entry.line, entry.equipement);
     document.getElementById('gmaoType').value = entry.typeIntervention;
     updateGmaoFormVisibility();
-    document.getElementById('gmaoAnomalie').value = entry.anomalie;
-    document.getElementById('gmaoAction').value = entry.actionCorrective;
+    document.getElementById('gmaoAnomalie').value = entry.anomalie || '';
+    document.getElementById('gmaoAction').value = entry.actionCorrective || '';
     document.getElementById('gmaoDuree').value = entry.dureeMin;
     document.getElementById('gmaoToHours').value = entry.toHours ?? '';
     document.getElementById('gmaoStatut').value = entry.statut;
@@ -637,11 +692,13 @@ async function deleteGmaoEntry(entryId) {
 }
 
 function renderGmaoView() {
+    const posteFilter = document.getElementById('filterGmaoPoste')?.value || 'ALL';
     const statutFilter = document.getElementById('filterGmaoStatut').value;
     const query = (document.getElementById('searchGmaoInput').value || '').toLowerCase().trim();
     let entries = getFilteredGmaoEntries();
+    if (posteFilter !== 'ALL') entries = entries.filter(e => normalizePoste(e.poste) === posteFilter);
     if (statutFilter !== 'ALL') entries = entries.filter(e => e.statut === statutFilter);
-    if (query) entries = entries.filter(e => [e.equipement, e.anomalie, e.actionCorrective, e.responsable, e.technicien, e.typeIntervention].some(v => String(v || '').toLowerCase().includes(query)));
+    if (query) entries = entries.filter(e => [e.equipement, e.poste, e.anomalie, e.actionCorrective, e.responsable, e.technicien, e.typeIntervention].some(v => String(v || '').toLowerCase().includes(query)));
     document.getElementById('gmaoJournalCount').textContent = `${entries.length} intervention(s) dans l'historique filtré`;
     const tbody = document.getElementById('gmaoTableBody');
     if (!entries.length) {
@@ -649,13 +706,20 @@ function renderGmaoView() {
         return;
     }
     tbody.innerHTML = entries.sort((a, b) => b.date.localeCompare(a.date)).map(item => {
-        const isPrev = isPlannedPreventiveType(item.typeIntervention);
+        const poste = normalizePoste(item.poste);
         return `<tr>
-            <td class="fw-medium text-nowrap"><div>${item.date}${item.dateEnd && item.dateEnd !== item.date ? ` → ${item.dateEnd}` : ''}</div>${item.toHours ? `<div class="small text-primary">TO : ${item.toHours} h</div>` : ''}</td>
+            <td class="fw-medium text-nowrap">
+                <div>${item.date}${item.dateEnd && item.dateEnd !== item.date ? ` → ${item.dateEnd}` : ''}</div>
+                <span class="badge badge-poste rounded-pill px-2 py-1 mt-1">${escapeHtml(poste)}</span>
+                ${item.toHours ? `<div class="small text-primary mt-1">TO : ${item.toHours} h</div>` : ''}
+            </td>
             <td><span class="badge ${item.line.toLowerCase().includes('khs') ? 'badge-khs' : 'badge-sidel'} px-2 py-1 rounded-pill">${escapeHtml(item.line)}</span></td>
             <td><div class="fw-bold">${escapeHtml(item.equipement)}</div><div class="small text-muted">${item.arretProduction ? 'Arrêt prod' : 'Sans arrêt'}</div></td>
             <td><span class="badge bg-light text-dark border px-2 py-1">${escapeHtml(item.typeIntervention)}</span></td>
-            <td style="max-width:250px;font-size:0.8rem;">${isPrev ? `<span class="badge badge-planifie px-2 py-1 rounded-pill">Planifié / Préventif</span>` : `<div><strong>A :</strong> ${escapeHtml(item.anomalie)}</div><div><strong>C :</strong> ${escapeHtml(item.actionCorrective)}</div>`}</td>
+            <td style="max-width:270px;font-size:0.8rem;">
+                ${item.anomalie ? `<div><strong>A :</strong> ${escapeHtml(item.anomalie)}</div>` : ''}
+                <div><strong>Action / Titrage :</strong> ${escapeHtml(item.actionCorrective || '—')}</div>
+            </td>
             <td style="font-size:0.8rem;"><div class="fw-semibold">${escapeHtml(item.technicien)}</div><div class="text-muted">Resp. : ${escapeHtml(item.responsable)}</div></td>
             <td><span class="badge ${getPrioriteBadgeClass(item.priorite)} px-2 py-1 rounded-pill">${escapeHtml(item.priorite)}</span></td>
             <td><span class="badge ${getStatutBadgeClass(item.statut)} px-2 py-1 rounded-pill">${escapeHtml(item.statut)}</span></td>
@@ -671,7 +735,18 @@ function renderGmaoView() {
 function exportGmaoToExcel() {
     const entries = getFilteredGmaoEntries();
     if (!entries.length) return showToast('Aucune intervention GMAO à exporter.');
-    const ws = XLSX.utils.json_to_sheet(entries.map(e => ({ DATE: e.date, LIGNE: e.line, EQUIPEMENT: e.equipement, TYPE: e.typeIntervention, DUREE_MIN: e.dureeMin, STATUT: e.statut })));
+    const ws = XLSX.utils.json_to_sheet(entries.map(e => ({
+        DATE: e.date,
+        POSTE: normalizePoste(e.poste),
+        TO_H: e.toHours || 0,
+        LIGNE: e.line,
+        EQUIPEMENT: e.equipement,
+        TYPE: e.typeIntervention,
+        ANOMALIE: e.anomalie || '',
+        ACTION_TITRAGE: e.actionCorrective || '',
+        DUREE_MIN: e.dureeMin,
+        STATUT: e.statut
+    })));
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'GMAO');
     XLSX.writeFile(wb, `GMAO_Safia_Ksiba_${state.monthFilter}.xlsx`);
@@ -702,11 +777,13 @@ function buildGanttTooltipHtml(payload) {
     const closedCount = payload.items.filter(it => isClosedStatus(it.statut)).length;
     const tech = first.technicien || 'Non assigné';
     const resp = first.responsable || 'Non assigné';
+    const actions = payload.items.map(it => it.actionCorrective).filter(Boolean);
+    const actionText = actions.length ? actions.join(' · ') : 'Non renseignée';
     return `
         <div class="gantt-tooltip-header">
             <div>
                 <div class="gantt-tooltip-title">${escapeHtml(payload.row.equipement)}</div>
-                <div class="gantt-tooltip-sub">${escapeHtml(payload.row.line)} · ${escapeHtml(first.typeIntervention)}</div>
+                <div class="gantt-tooltip-sub">${escapeHtml(payload.row.line)} · ${escapeHtml(normalizePoste(first.poste))} · ${escapeHtml(first.typeIntervention)}</div>
             </div>
             <span class="badge ${getStatutBadgeClass(first.statut)} rounded-pill px-2 py-1">${escapeHtml(first.statut)}</span>
         </div>
@@ -716,6 +793,7 @@ function buildGanttTooltipHtml(payload) {
             <div class="gantt-tooltip-box"><span>Clôture</span><strong>${closedCount}/${payload.items.length}</strong></div>
             <div class="gantt-tooltip-box"><span>Priorité</span><strong>${escapeHtml(first.priorite || 'Moyen')}</strong></div>
         </div>
+        <div class="gantt-tooltip-action"><strong>Action / Titrage :</strong> ${escapeHtml(actionText)}</div>
         <div class="gantt-tooltip-meta">
             <span><i class="bi bi-wrench me-1"></i>${escapeHtml(tech)}</span>
             <span><i class="bi bi-person-check me-1"></i>${escapeHtml(resp)}</span>
@@ -840,7 +918,7 @@ function renderPlannedGantt() {
         bar.addEventListener('mouseleave', hideGanttTooltip);
         bar.addEventListener('click', () => {
             if (!detailBar) return;
-            detailBar.innerHTML = payload.items.map(it => `<div class="p-2 rounded-3 bg-white border mb-2 text-dark"><strong>${escapeHtml(it.equipement)}</strong> — ${escapeHtml(it.typeIntervention)} · <strong>${formatDuration(it.dureeMin, true)}</strong> · ${escapeHtml(it.statut)}</div>`).join('');
+            detailBar.innerHTML = payload.items.map(it => `<div class="p-2 rounded-3 bg-white border mb-2 text-dark"><strong>${escapeHtml(it.equipement)}</strong> — ${escapeHtml(it.typeIntervention)} (${escapeHtml(normalizePoste(it.poste))}) · <strong>${formatDuration(it.dureeMin, true)}</strong> · Action : <em>${escapeHtml(it.actionCorrective || '—')}</em> · ${escapeHtml(it.statut)}</div>`).join('');
             detailBar.classList.remove('d-none');
         });
     });
@@ -874,12 +952,12 @@ function renderInternesView() {
 
 function renderInternesTable(list) {
     const q = (document.getElementById('searchInternesInput').value || '').toLowerCase().trim();
-    const filtered = list.filter(i => !q || i.machine.toLowerCase().includes(q) || i.cause.toLowerCase().includes(q));
-    document.getElementById('internesTableBody').innerHTML = filtered.map(i => `<tr><td>${i.date}</td><td>${escapeHtml(i.line)}</td><td class="fw-bold">${escapeHtml(i.machine)}</td><td><span class="badge ${getTypeBadgeClass(i.type)} px-2 py-1 rounded-pill">${escapeHtml(i.type)}</span></td><td>${escapeHtml(i.cause)}</td><td class="text-end fw-bold">${formatDuration(i.durationMin, false)}</td></tr>`).join('');
+    const filtered = list.filter(i => !q || [i.machine, i.line, i.cause, i.poste].some(v => String(v || '').toLowerCase().includes(q)));
+    document.getElementById('internesTableBody').innerHTML = filtered.map(i => `<tr><td>${i.date}</td><td><span class="badge badge-poste rounded-pill px-2 py-1">${escapeHtml(normalizePoste(i.poste))}</span></td><td>${escapeHtml(i.line)}</td><td class="fw-bold">${escapeHtml(i.machine)}</td><td><span class="badge ${getTypeBadgeClass(i.type)} px-2 py-1 rounded-pill">${escapeHtml(i.type)}</span></td><td>${escapeHtml(i.cause)}</td><td class="text-end fw-bold">${formatDuration(i.durationMin, false)}</td></tr>`).join('');
 }
 
 function renderHorsTirageView() {
-    const ht = getFilteredStoppages().filter(d => d.type === 'Arrêt hors tirage');
+    const ht = getFilteredStoppages().filter(d => d.type === 'Arrêt hors tirage' || isExternalInterventionType(d.type));
     const totalMin = ht.reduce((s, d) => s + d.durationMin, 0);
     document.getElementById('htTotalDuration').textContent = formatDuration(totalMin, true);
     document.getElementById('htEventCount').textContent = ht.length;
@@ -942,7 +1020,7 @@ function renderHorsTirageView() {
         });
     }
 
-    document.getElementById('horsTirageTableBody').innerHTML = ht.map(i => `<tr><td>${i.date}</td><td>${escapeHtml(i.line)}</td><td>${escapeHtml(i.machine)}</td><td>${escapeHtml(i.type)}</td><td>${escapeHtml(i.cause)}</td><td class="text-end fw-bold">${formatDuration(i.durationMin, false)}</td></tr>`).join('');
+    document.getElementById('horsTirageTableBody').innerHTML = ht.map(i => `<tr><td>${i.date}</td><td><span class="badge badge-poste rounded-pill px-2 py-1">${escapeHtml(normalizePoste(i.poste))}</span></td><td>${escapeHtml(i.line)}</td><td>${escapeHtml(i.machine)}</td><td>${escapeHtml(i.type)}</td><td>${escapeHtml(i.cause)}</td><td class="text-end fw-bold">${formatDuration(i.durationMin, false)}</td></tr>`).join('');
 }
 
 function renderPlanifiesView() {
@@ -954,7 +1032,7 @@ function renderPlanifiesView() {
     document.getElementById('planEventCount').textContent = plan.length;
     document.getElementById('planSharePct').textContent = `${totalAll ? ((totalPlan / totalAll) * 100).toFixed(1) : '0.0'}%`;
     renderPlannedGantt();
-    document.getElementById('planifiesTableBody').innerHTML = plan.map(i => `<tr><td>${i.date}</td><td>${escapeHtml(i.line)}</td><td>${escapeHtml(i.machine)}</td><td>${escapeHtml(i.type)}</td><td>${escapeHtml(i.cause)}</td><td class="text-end fw-bold">${formatDuration(i.durationMin, false)}</td></tr>`).join('');
+    document.getElementById('planifiesTableBody').innerHTML = plan.map(i => `<tr><td>${i.date}</td><td><span class="badge badge-poste rounded-pill px-2 py-1">${escapeHtml(normalizePoste(i.poste))}</span></td><td>${escapeHtml(i.line)}</td><td>${escapeHtml(i.machine)}</td><td>${escapeHtml(i.type)}</td><td>${escapeHtml(i.action || i.cause || '—')}</td><td class="text-end fw-bold">${formatDuration(i.durationMin, false)}</td></tr>`).join('');
 }
 
 function refreshAllViews() {
@@ -1007,34 +1085,50 @@ function updateModalLiveCalculations() {
 function handleExcelImport(file) {
     const reader = new FileReader();
     reader.onload = async (e) => {
-        const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
-        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
-        const grouped = {};
-        rows.forEach(r => {
-            const date = String(r.DATE || '2026-12-01').slice(0, 10);
-            const mKey = date.slice(0, 7);
-            (grouped[mKey] = grouped[mKey] || []).push({
-                date,
-                line: String(r.LIGNE || 'Sidel'),
-                machine: normalizeMachineName(r.MACHINE),
-                durationMin: Number(r.DUREE_MIN) || 0,
-                type: normalizeStopType(r.TYPE_ARRET),
-                cause: String(r.CAUSE_ARRET || 'Non spécifiée')
+        try {
+            const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+            const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+            const grouped = {};
+            rows.forEach(r => {
+                const date = String(r.DATE || '2026-12-01').slice(0, 10);
+                const mKey = date.slice(0, 7);
+                (grouped[mKey] = grouped[mKey] || []).push({
+                    date,
+                    poste: normalizePoste(r.POSTE),
+                    line: String(r.LIGNE || 'Sidel'),
+                    machine: normalizeMachineName(r.MACHINE),
+                    durationMin: Number(r.DUREE_MIN) || 0,
+                    type: normalizeStopType(r.TYPE_ARRET),
+                    cause: String(r.CAUSE_ARRET || 'Non spécifiée'),
+                    action: String(r.ACTION_TITRAGE || '')
+                });
             });
-        });
-        for (const [mKey, items] of Object.entries(grouped)) {
-            stoppagesByMonth[mKey] = items;
-            await saveMonthStoppagesToFirebase(mKey, items, `Fichier : ${file.name}`);
+            for (const [mKey, items] of Object.entries(grouped)) {
+                stoppagesByMonth[mKey] = items;
+                await saveMonthStoppagesToFirebase(mKey, items, `Fichier : ${file.name}`);
+            }
+            rebuildAllListsFromMaps();
+            refreshAllViews();
+            showToast('Import Excel synchronisé.');
+        } catch (err) {
+            console.error(err);
+            showToast("Erreur lors de l'import Excel.");
         }
-        rebuildAllListsFromMaps();
-        refreshAllViews();
-        showToast('Import Excel synchronisé.');
     };
     reader.readAsArrayBuffer(file);
 }
 
 function downloadExcelTemplate() {
-    const ws = XLSX.utils.json_to_sheet([{ DATE: '2026-12-02', LIGNE: 'Sidel', MACHINE: 'SOUFFLEUSE SIDEL SBO 14 N° 11160', DUREE_MIN: 45, TYPE_ARRET: 'Panne machine', CAUSE_ARRET: 'Défaut vérin' }]);
+    const ws = XLSX.utils.json_to_sheet([{
+        DATE: '2026-12-02',
+        POSTE: 'Matin',
+        LIGNE: 'Sidel',
+        MACHINE: 'SOUFFLEUSE SIDEL SBO 14 N° 11160',
+        DUREE_MIN: 45,
+        TYPE_ARRET: 'Entretien correctif',
+        CAUSE_ARRET: 'Défaut vérin',
+        ACTION_TITRAGE: 'Remplacement joint + titrage'
+    }]);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Donnees');
     XLSX.writeFile(wb, 'Modele_Safia_Ksiba.xlsx');
@@ -1042,10 +1136,19 @@ function downloadExcelTemplate() {
 
 async function clearAllData() {
     if (!confirm('Vider toutes les données partagées ?')) return;
-    await remove(ref(db, DB_PATHS.MONTHS));
-    state.stoppages = []; state.gmaoEntries = []; stoppagesByMonth = {}; gmaoByMonth = {}; state.monthlyKpis = {};
+    try {
+        await remove(ref(db, DB_PATHS.MONTHS));
+    } catch (err) {
+        console.error(err);
+    }
+    state.stoppages = [];
+    state.gmaoEntries = [];
+    stoppagesByMonth = {};
+    gmaoByMonth = {};
+    state.monthlyKpis = {};
     localStorage.clear();
     refreshAllViews();
+    showToast('Données vidées.');
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -1082,16 +1185,20 @@ document.addEventListener('DOMContentLoaded', () => {
         const dateVal = document.getElementById('gmaoDate').value;
         const mKey = dateVal.slice(0, 7);
         const typeVal = document.getElementById('gmaoType').value;
-        const isPrev = isPlannedPreventiveType(typeVal);
+        const isPlannedPrev = isPlannedPreventiveType(typeVal);
+        const isExternal = isExternalInterventionType(typeVal);
+        const hideAnomalie = isPlannedPrev && !isExternal;
+
         const entry = {
             id: editId || `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
             date: dateVal,
             dateEnd: document.getElementById('gmaoDateEnd').value || dateVal,
+            poste: normalizePoste(document.getElementById('gmaoPoste').value),
             line: document.getElementById('gmaoLine').value,
             equipement,
             typeIntervention: typeVal,
-            anomalie: isPrev ? '' : document.getElementById('gmaoAnomalie').value.trim(),
-            actionCorrective: isPrev ? '' : document.getElementById('gmaoAction').value.trim(),
+            anomalie: hideAnomalie ? '' : document.getElementById('gmaoAnomalie').value.trim(),
+            actionCorrective: document.getElementById('gmaoAction').value.trim(),
             statut: document.getElementById('gmaoStatut').value,
             responsable: document.getElementById('gmaoResponsable').value.trim(),
             dureeMin: Number(document.getElementById('gmaoDuree').value) || 0,
@@ -1115,6 +1222,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     document.getElementById('gmaoCancelEditBtn')?.addEventListener('click', () => resetGmaoForm(false));
+    document.getElementById('filterGmaoPoste')?.addEventListener('change', renderGmaoView);
     document.getElementById('filterGmaoStatut')?.addEventListener('change', renderGmaoView);
     document.getElementById('searchGmaoInput')?.addEventListener('input', renderGmaoView);
     document.getElementById('exportGmaoExcelBtn')?.addEventListener('click', exportGmaoToExcel);
