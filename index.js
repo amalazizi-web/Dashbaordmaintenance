@@ -29,6 +29,10 @@ const STORAGE_KEYS = {
     SOURCE_LABEL: 'safia_ksiba_source_label_v1'
 };
 
+const ADMIN_PIN = '2026'; // Change ce code PIN selon ton besoin
+const ADMIN_SESSION_KEY = 'safia_ksiba_admin_unlocked_v1';
+let isAdminUnlocked = sessionStorage.getItem(ADMIN_SESSION_KEY) === '1';
+
 const LINE_EQUIPMENTS = {
     Sidel: [
         'SOUFFLEUSE SIDEL SBO 14 N° 11160',
@@ -76,6 +80,7 @@ let state = {
 let stoppagesByMonth = {};
 let gmaoByMonth = {};
 let isInitialFirebaseLoad = true;
+let hasRemoteSnapshotReceived = false;
 
 let charts = {
     syntheseBar: null,
@@ -84,6 +89,33 @@ let charts = {
     htTrend: null,
     htCause: null
 };
+
+function requireAdmin(actionLabel = 'cette action') {
+    if (isAdminUnlocked) return true;
+    const entered = prompt(`Accès réservé (Admin). Entrez le code PIN pour ${actionLabel} :`);
+    if (entered === ADMIN_PIN) {
+        isAdminUnlocked = true;
+        sessionStorage.setItem(ADMIN_SESSION_KEY, '1');
+        updateAdminUi();
+        showToast('Mode Admin activé.');
+        return true;
+    }
+    showToast('Code PIN incorrect : action refusée.');
+    return false;
+}
+
+function updateAdminUi() {
+    const clearBtn = document.getElementById('clearAllDataBtn');
+    if (clearBtn) {
+        clearBtn.classList.toggle('d-none', !isAdminUnlocked);
+    }
+    const lockBtn = document.getElementById('toggleAdminBtn');
+    if (lockBtn) {
+        lockBtn.innerHTML = isAdminUnlocked
+            ? '<i class="bi bi-unlock-fill me-1"></i>Admin actif (Verrouiller)'
+            : '<i class="bi bi-lock-fill me-1"></i>Déverrouiller Admin';
+    }
+}
 
 function normalizePoste(rawPoste) {
     const p = String(rawPoste || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
@@ -246,7 +278,7 @@ function loadLocalCache() {
             state.gmaoEntries = (JSON.parse(savedGmao) || []).map(e => ({ ...e, poste: normalizePoste(e.poste) }));
             gmaoByMonth = {};
             state.gmaoEntries.forEach(entry => {
-                const mKey = (entry.date || '2027-01-01').slice(0, 7);
+                const mKey = (entry.date || '2026-12-01').slice(0, 7);
                 if (!gmaoByMonth[mKey]) gmaoByMonth[mKey] = [];
                 gmaoByMonth[mKey].push(entry);
             });
@@ -329,12 +361,24 @@ function rebuildAllListsFromMaps() {
 }
 
 function applyRemoteMonthsSnapshot(monthsData) {
+    const hasData = monthsData && typeof monthsData === 'object' && Object.keys(monthsData).length > 0;
+    if (!hasData) {
+        if (hasRemoteSnapshotReceived && (state.gmaoEntries.length || state.stoppages.length || Object.keys(state.monthlyKpis).length)) {
+            refreshAllViews();
+            return;
+        }
+        hasRemoteSnapshotReceived = true;
+        refreshAllViews();
+        return;
+    }
+
+    hasRemoteSnapshotReceived = true;
     const nextKpis = {};
     const nextStoppagesByMonth = {};
     const nextGmaoByMonth = {};
     const nextLabels = {};
 
-    Object.entries(monthsData || {}).forEach(([monthKey, monthNode]) => {
+    Object.entries(monthsData).forEach(([monthKey, monthNode]) => {
         if (!monthNode || typeof monthNode !== 'object') return;
         const l1Node = monthNode.L1 || monthNode.kpis?.L1;
         const l2Node = monthNode.L2 || monthNode.kpis?.L2;
@@ -370,7 +414,7 @@ function applyRemoteMonthsSnapshot(monthsData) {
 }
 
 function startFirebaseSync() {
-    onValue(ref(db, DB_PATHS.MONTHS), (snapshot) => applyRemoteMonthsSnapshot(snapshot.val() || {}), () => {
+    onValue(ref(db, DB_PATHS.MONTHS), (snapshot) => applyRemoteMonthsSnapshot(snapshot.val()), () => {
         showToast('Connexion Firebase indisponible : affichage du cache local.');
     });
 }
@@ -655,6 +699,7 @@ function resetGmaoForm(keepCurrentDate = false) {
 }
 
 function startEditGmaoEntry(entryId) {
+    if (!requireAdmin('modifier une intervention')) return;
     const entry = state.gmaoEntries.find(e => e.id === entryId);
     if (!entry) return;
     document.getElementById('gmaoEditId').value = entry.id;
@@ -680,6 +725,7 @@ function startEditGmaoEntry(entryId) {
 }
 
 async function deleteGmaoEntry(entryId) {
+    if (!requireAdmin('supprimer une intervention')) return;
     const entry = state.gmaoEntries.find(e => e.id === entryId);
     if (!entry || !confirm(`Supprimer l'intervention du ${entry.date} (${entry.equipement}) ?`)) return;
     const mKey = entry.date.slice(0, 7);
@@ -687,6 +733,7 @@ async function deleteGmaoEntry(entryId) {
     gmaoByMonth[mKey] = updated;
     await saveMonthGmaoToFirebase(mKey, updated);
     rebuildAllListsFromMaps();
+    saveLocalCache();
     refreshAllViews();
     showToast('Intervention supprimée.');
 }
@@ -707,6 +754,13 @@ function renderGmaoView() {
     }
     tbody.innerHTML = entries.sort((a, b) => b.date.localeCompare(a.date)).map(item => {
         const poste = normalizePoste(item.poste);
+        const actionsCell = isAdminUnlocked
+            ? `<td class="text-center text-nowrap">
+                   <button type="button" class="btn btn-sm btn-light border text-primary me-1" data-edit-id="${item.id}"><i class="bi bi-pencil"></i></button>
+                   <button type="button" class="btn btn-sm btn-light border text-danger" data-delete-id="${item.id}"><i class="bi bi-trash"></i></button>
+               </td>`
+            : `<td class="text-center text-muted small"><i class="bi bi-lock-fill" title="Lecture seule"></i></td>`;
+
         return `<tr>
             <td class="fw-medium text-nowrap">
                 <div>${item.date}${item.dateEnd && item.dateEnd !== item.date ? ` → ${item.dateEnd}` : ''}</div>
@@ -725,7 +779,7 @@ function renderGmaoView() {
             <td><span class="badge ${getStatutBadgeClass(item.statut)} px-2 py-1 rounded-pill">${escapeHtml(item.statut)}</span></td>
             <td class="text-center">${item.arretProduction ? '<span class="badge bg-danger rounded-pill px-2 py-1">Oui</span>' : '<span class="badge bg-light text-muted border rounded-pill px-2 py-1">Non</span>'}</td>
             <td class="text-end fw-bold text-primary">${formatDuration(item.dureeMin, true)}</td>
-            <td class="text-center text-nowrap"><button type="button" class="btn btn-sm btn-light border text-primary me-1" data-edit-id="${item.id}"><i class="bi bi-pencil"></i></button><button type="button" class="btn btn-sm btn-light border text-danger" data-delete-id="${item.id}"><i class="bi bi-trash"></i></button></td>
+            ${actionsCell}
         </tr>`;
     }).join('');
     tbody.querySelectorAll('[data-edit-id]').forEach(btn => btn.addEventListener('click', () => startEditGmaoEntry(btn.dataset.editId)));
@@ -1108,6 +1162,7 @@ function handleExcelImport(file) {
                 await saveMonthStoppagesToFirebase(mKey, items, `Fichier : ${file.name}`);
             }
             rebuildAllListsFromMaps();
+            saveLocalCache(`Fichier : ${file.name}`);
             refreshAllViews();
             showToast('Import Excel synchronisé.');
         } catch (err) {
@@ -1135,7 +1190,8 @@ function downloadExcelTemplate() {
 }
 
 async function clearAllData() {
-    if (!confirm('Vider toutes les données partagées ?')) return;
+    if (!requireAdmin('vider toutes les données')) return;
+    if (!confirm('Confirmer la suppression définitive de toutes les données partagées ?')) return;
     try {
         await remove(ref(db, DB_PATHS.MONTHS));
     } catch (err) {
@@ -1153,9 +1209,23 @@ async function clearAllData() {
 
 document.addEventListener('DOMContentLoaded', () => {
     loadLocalCache();
+    updateAdminUi();
     startFirebaseSync();
     populateEquipementOptions(document.getElementById('gmaoLine').value, '');
     resetGmaoForm();
+
+    document.getElementById('toggleAdminBtn')?.addEventListener('click', () => {
+        if (isAdminUnlocked) {
+            isAdminUnlocked = false;
+            sessionStorage.removeItem(ADMIN_SESSION_KEY);
+            updateAdminUi();
+            refreshAllViews();
+            showToast('Mode Admin verrouillé.');
+        } else {
+            requireAdmin('activer le mode Admin');
+            refreshAllViews();
+        }
+    });
 
     document.getElementById('gmaoFormModeBadge')?.addEventListener('click', () => { resetGmaoForm(false); showToast('Formulaire réinitialisé.'); });
     document.getElementById('gmaoEquipement')?.addEventListener('change', (e) => {
@@ -1182,6 +1252,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const equipement = getGmaoEquipementValue();
         if (!equipement) return showToast('Veuillez choisir ou saisir un équipement.');
         const editId = document.getElementById('gmaoEditId').value;
+        if (editId && !requireAdmin('modifier une intervention')) return;
+
         const dateVal = document.getElementById('gmaoDate').value;
         const mKey = dateVal.slice(0, 7);
         const typeVal = document.getElementById('gmaoType').value;
@@ -1214,6 +1286,7 @@ document.addEventListener('DOMContentLoaded', () => {
         gmaoByMonth[mKey] = list;
         await saveMonthGmaoToFirebase(mKey, list);
         rebuildAllListsFromMaps();
+        saveLocalCache();
         state.monthFilter = mKey;
         document.getElementById('filterMonth').value = mKey;
         resetGmaoForm(true);
