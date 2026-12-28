@@ -111,7 +111,7 @@
     <main class="main-wrapper">
 
         <section class="hero-banner">
-            <div class="row align-items-center g-3">
+            <div class="row align-items-center g-3 w-100">
                 <div class="col-lg-8">
                     <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill mb-2" style="background: rgba(255,255,255,0.12); font-size: 0.76rem; font-weight: 600;">
                         <i class="bi bi-building-gear"></i>
@@ -276,10 +276,10 @@
                     <div class="kpi-card kpi-cyan" id="cardProdHours">
                         <div class="d-flex justify-content-between align-items-start">
                             <span class="kpi-title">Heures de Production</span>
-                            <span class="badge rounded-pill" style="background: rgba(8,145,178,0.14); color: #0E7490;">Exploitation</span>
+                            <span class="badge rounded-pill" style="background: rgba(8,145,178,0.14); color: #0E7490;">Exploitation (TO)</span>
                         </div>
                         <div class="kpi-value" id="kpiProdHoursVal" style="color: #0E7490;">0.00 h</div>
-                        <div class="kpi-formula">Cumul temps de fonctionnement</div>
+                        <div class="kpi-formula">Cumul TO postes (Matin / AM / Nuit)</div>
                         <div class="kpi-sub-split">
                             <span><strong>L1 :</strong> <span id="kpiProdHoursL1">0.00 h</span></span>
                             <span><strong>L2 :</strong> <span id="kpiProdHoursL2">0.00 h</span></span>
@@ -324,7 +324,7 @@
                         <div class="card-royal-banner">
                             <div>
                                 <h2 class="section-heading">Vision Globale des Arrêts par Typologie</h2>
-                                <p class="section-sub">Pannes machines, autres arrêts internes, micro-arrêts, hors tirage et arrêts planifiés</p>
+                                <p class="section-sub">Pannes machines (correctif), autres arrêts internes, micro-arrêts, hors tirage (externes) et planifiés</p>
                             </div>
                             <span class="badge rounded-pill px-3 py-2" style="background: rgba(255,255,255,0.18); color: var(--white);" id="syntheseUnitBadge">Unité : Minutes</span>
                         </div>
@@ -402,6 +402,15 @@
                         </div>
 
                         <div class="col-md-4 col-lg-2">
+                            <label for="gmaoPoste" class="filter-label">Poste de travail *</label>
+                            <select id="gmaoPoste" class="form-select" required>
+                                <option value="Matin">Matin</option>
+                                <option value="Après-midi">Après-midi</option>
+                                <option value="Nuit">Nuit</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-4 col-lg-2">
                             <label for="gmaoLine" class="filter-label">Ligne *</label>
                             <select id="gmaoLine" class="form-select" required>
                                 <option value="Sidel">Ligne Sidel (L1)</option>
@@ -409,14 +418,14 @@
                             </select>
                         </div>
 
-                        <div class="col-md-4 col-lg-3">
+                        <div class="col-md-4 col-lg-4">
                             <label for="gmaoEquipement" class="filter-label">Équipement concerné *</label>
                             <select id="gmaoEquipement" class="form-select" required></select>
                             <input type="text" id="gmaoEquipementCustom" class="form-control mt-2 d-none" placeholder="Saisir le nom de l'équipement...">
                             <small class="text-muted d-block mt-1" id="gmaoEquipementHint"></small>
                         </div>
 
-                        <div class="col-md-4 col-lg-3">
+                        <div class="col-md-6 col-lg-4">
                             <label for="gmaoType" class="filter-label">Type d'intervention *</label>
                             <select id="gmaoType" class="form-select" required>
                                 <option value="Entretien correctif">Entretien correctif</option>
@@ -427,24 +436,14 @@
                             </select>
                         </div>
 
-                        <div class="col-md-6" id="gmaoAnomalieGroup">
-                            <label for="gmaoAnomalie" class="filter-label">Anomalie *</label>
-                            <textarea id="gmaoAnomalie" class="form-control" rows="2" placeholder="Décrire l'anomalie..." required></textarea>
-                        </div>
-
-                        <div class="col-md-6" id="gmaoActionGroup">
-                            <label for="gmaoAction" class="filter-label">Action corrective / Cause *</label>
-                            <textarea id="gmaoAction" class="form-control" rows="2" placeholder="Décrire l'action corrective..." required></textarea>
+                        <div class="col-md-6 col-lg-2">
+                            <label for="gmaoToHours" class="filter-label">TO du poste (h) <span class="text-primary">Prod</span></label>
+                            <input type="number" id="gmaoToHours" class="form-control" min="0" max="24" step="any" placeholder="Ex: 8">
                         </div>
 
                         <div class="col-md-4 col-lg-2">
                             <label for="gmaoDuree" class="filter-label">Durée (min) *</label>
                             <input type="number" id="gmaoDuree" class="form-control" min="0" step="any" placeholder="Ex: 45" required>
-                        </div>
-
-                        <div class="col-md-4 col-lg-2">
-                            <label for="gmaoToHours" class="filter-label">TO / Postes (h) <span class="text-primary">2027</span></label>
-                            <input type="number" id="gmaoToHours" class="form-control" min="0" step="any" placeholder="Ex: 8">
                         </div>
 
                         <div class="col-md-4 col-lg-2">
@@ -465,6 +464,16 @@
                                 <option value="Critique">Critique</option>
                                 <option value="Très élevée">Très élevée</option>
                             </select>
+                        </div>
+
+                        <div class="col-md-6" id="gmaoAnomalieGroup">
+                            <label for="gmaoAnomalie" class="filter-label">Anomalie *</label>
+                            <textarea id="gmaoAnomalie" class="form-control" rows="2" placeholder="Décrire l'anomalie..." required></textarea>
+                        </div>
+
+                        <div class="col-md-6" id="gmaoActionGroup">
+                            <label for="gmaoAction" id="gmaoActionLabel" class="filter-label">Action / Titrage (ce qui est fait) *</label>
+                            <textarea id="gmaoAction" class="form-control" rows="2" placeholder="Noter l'action réalisée / le titrage..." required></textarea>
                         </div>
 
                         <div class="col-md-6 col-lg-4">
@@ -505,6 +514,12 @@
                         <p class="section-sub mb-0" id="gmaoJournalCount">0 intervention(s)</p>
                     </div>
                     <div class="d-flex gap-2 flex-wrap">
+                        <select id="filterGmaoPoste" class="form-select form-select-sm" style="width: auto;">
+                            <option value="ALL">Tous postes</option>
+                            <option value="Matin">Matin</option>
+                            <option value="Après-midi">Après-midi</option>
+                            <option value="Nuit">Nuit</option>
+                        </select>
                         <select id="filterGmaoStatut" class="form-select form-select-sm" style="width: auto;">
                             <option value="ALL">Tous statuts</option>
                             <option value="Clôturé">Clôturé</option>
@@ -518,11 +533,11 @@
                     <table class="table table-custom">
                         <thead>
                             <tr>
-                                <th>Date / Période</th>
+                                <th>Date / Poste</th>
                                 <th>Ligne</th>
                                 <th>Équipement</th>
                                 <th>Type d'intervention</th>
-                                <th>Anomalie / Action</th>
+                                <th>Anomalie / Action (Titrage)</th>
                                 <th>Technicien / Responsable</th>
                                 <th>Priorité</th>
                                 <th>Statut</th>
@@ -543,7 +558,7 @@
                 <div class="row align-items-center g-3">
                     <div class="col-lg-5">
                         <div class="d-flex align-items-center gap-2 mb-1">
-                            <span class="badge px-3 py-2 rounded-pill" style="background: var(--industrial-blue); color: white;">PANNES MACHINES</span>
+                            <span class="badge px-3 py-2 rounded-pill" style="background: var(--industrial-blue); color: white;">PANNES MACHINES / CORRECTIF</span>
                             <button type="button" class="btn btn-sm btn-excel-inline trigger-excel-btn">
                                 <i class="bi bi-file-earmark-excel-fill me-1"></i>Injecter Excel
                             </button>
@@ -592,7 +607,7 @@
                         <h2 class="section-heading">Détail des Pannes Machines</h2>
                     </div>
                     <div style="min-width: 240px;">
-                        <input type="text" id="searchInternesInput" class="form-control form-control-sm" placeholder="Filtrer par machine, ligne ou cause...">
+                        <input type="text" id="searchInternesInput" class="form-control form-control-sm" placeholder="Filtrer par machine, ligne, poste ou cause...">
                     </div>
                 </div>
                 <div class="table-responsive">
@@ -600,6 +615,7 @@
                         <thead>
                             <tr>
                                 <th>DATE</th>
+                                <th>POSTE</th>
                                 <th>LIGNE</th>
                                 <th>MACHINE</th>
                                 <th>TYPE_ARRET</th>
@@ -616,7 +632,7 @@
         <!-- VUE 3 : ARRÊTS HORS TIRAGE -->
         <div id="view-hors-tirage" class="dashboard-view d-none">
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-                <h2 class="section-heading mb-0">Arrêts Hors Tirage (dont Interventions Externes)</h2>
+                <h2 class="section-heading mb-0">Arrêts Hors Tirage (dont toutes Interventions Externes)</h2>
                 <button type="button" class="btn btn-sm btn-excel-inline trigger-excel-btn">
                     <i class="bi bi-file-earmark-excel-fill me-1"></i>Injecter Excel
                 </button>
@@ -678,6 +694,7 @@
                         <thead>
                             <tr>
                                 <th>DATE</th>
+                                <th>POSTE</th>
                                 <th>LIGNE</th>
                                 <th>MACHINE</th>
                                 <th>TYPE_ARRET</th>
@@ -725,7 +742,7 @@
                 <div class="card-royal-banner">
                     <div>
                         <h2 class="section-heading"><i class="bi bi-calendar-week me-2"></i>Diagramme de Gantt — Arrêts Planifiés (Préventif)</h2>
-                        <p class="section-sub">Semaines actives en vert · Semaines sans planifié en rouge · Survolez une barre pour l'infobulle Power BI / Messenger</p>
+                        <p class="section-sub">Semaines actives en vert · Semaines sans planifié en rouge · Survolez une barre pour voir l'action / titrage</p>
                     </div>
                     <div class="d-flex align-items-center gap-2 flex-wrap">
                         <select id="ganttTypeFilter" class="form-select form-select-sm" style="width: auto; min-width: 230px;">
@@ -753,10 +770,11 @@
                         <thead>
                             <tr>
                                 <th>DATE</th>
+                                <th>POSTE</th>
                                 <th>LIGNE</th>
                                 <th>MACHINE</th>
                                 <th>TYPE_ARRET</th>
-                                <th>CAUSE_ARRET</th>
+                                <th>ACTION / TITRAGE</th>
                                 <th class="text-end">DUREE_MIN (<span class="unit-label">min</span>)</th>
                             </tr>
                         </thead>
